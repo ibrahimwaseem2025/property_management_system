@@ -23,6 +23,9 @@ class DatabaseSeeder extends Seeder
             // Module registry — must run before the modules' own seeders so the
             // enabled-flag and stats can resolve.
             ModuleSeeder::class,
+            // Phase 1 organisational foundation: the three Housing_4_Raajje
+            // branches (needs the workspace + module registry rows).
+            BranchSeeder::class,
             // Demo categories first, then equipment files itself under them
             // (EquipmentSeeder assigns each row an equipment_category_id).
             EquipmentCategorySeeder::class,

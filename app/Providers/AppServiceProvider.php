@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Domains\Access\Models\Permission;
 use App\Domains\Access\Models\Role;
+use App\Domains\Branches\Models\Branch;
 use App\Domains\Chat\Models\Conversation;
 use App\Domains\Chat\Models\Message;
 use App\Domains\Equipment\Models\Equipment;
@@ -92,6 +93,10 @@ class AppServiceProvider extends ServiceProvider
             // Owns no files, but still aliased so its activity-log subjects and
             // /admin/modules record counts resolve via the morph map.
             'equipment_category' => EquipmentCategory::class,
+            // Organisational foundation (Phase 1) — aliased for the same
+            // reasons as equipment_category: activity-log subjects + module
+            // record counts. Owns no files.
+            'branch' => Branch::class,
         ]);
 
         // Generate absolute URLs from APP_URL rather than the request Host

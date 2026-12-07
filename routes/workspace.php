@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domains\Branches\Http\Controllers\BranchController;
 use App\Domains\Equipment\Http\Controllers\EquipmentController;
 use App\Domains\EquipmentCategory\Http\Controllers\EquipmentCategoryController;
 use App\Domains\Files\Http\Controllers\CompanyFileController;
@@ -197,6 +198,29 @@ Route::middleware('module:equipment_category')->group(function (): void {
     Route::get('/equipment-categories/{equipmentCategory}', [EquipmentCategoryController::class, 'show'])->whereNumber('equipmentCategory')->name('equipment-categories.show');
     Route::put('/equipment-categories/{equipmentCategory}', [EquipmentCategoryController::class, 'update'])->whereNumber('equipmentCategory')->name('equipment-categories.update');
     Route::delete('/equipment-categories/{equipmentCategory}', [EquipmentCategoryController::class, 'destroy'])->whereNumber('equipmentCategory')->name('equipment-categories.destroy');
+});
+
+// Branch module — the Phase 1 organisational foundation: the workspace's
+// physical offices (Malé / Hulhumalé / Villingili) with assigned staff and a
+// manager. Lean module (no file area, with Log), gated per-request by the
+// `module:branch` middleware like every other module. Literal sub-segments
+// (live-row, archive, activate, staff, manager) ride under the numeric
+// {branch} binding, which is constrained with whereNumber so it never
+// swallows them.
+Route::middleware('module:branch')->group(function (): void {
+    Route::get('/branches', [BranchController::class, 'index'])->name('branches.index');
+    Route::post('/branches', [BranchController::class, 'store'])->name('branches.store');
+
+    Route::get('/branches/{branch}/live-row', [BranchController::class, 'liveRow'])->whereNumber('branch')->name('branches.live-row');
+    Route::get('/branches/{branch}', [BranchController::class, 'show'])->whereNumber('branch')->name('branches.show');
+    Route::put('/branches/{branch}', [BranchController::class, 'update'])->whereNumber('branch')->name('branches.update');
+    Route::patch('/branches/{branch}/archive', [BranchController::class, 'archive'])->whereNumber('branch')->name('branches.archive');
+    Route::patch('/branches/{branch}/activate', [BranchController::class, 'activate'])->whereNumber('branch')->name('branches.activate');
+    Route::delete('/branches/{branch}', [BranchController::class, 'destroy'])->whereNumber('branch')->name('branches.destroy');
+
+    Route::post('/branches/{branch}/staff', [BranchController::class, 'assignStaff'])->whereNumber('branch')->name('branches.staff.store');
+    Route::delete('/branches/{branch}/staff/{user}', [BranchController::class, 'removeStaff'])->whereNumber('user')->name('branches.staff.destroy');
+    Route::patch('/branches/{branch}/manager', [BranchController::class, 'setManager'])->whereNumber('branch')->name('branches.manager.update');
 });
 
 // Workspace-Admin — manage the members of the active workspace. `role:Admin`

@@ -38,6 +38,16 @@ class ModuleSeeder extends Seeder
                 // page and disabled along with its parent (cascade).
                 'parent_key' => 'equipment',
             ],
+            [
+                // Phase 1 organisational foundation: the workspace's physical
+                // branches (Malé / Hulhumalé / Villingili) with staff + manager.
+                'key' => 'branch',
+                'name' => 'Branches',
+                'morph_alias' => 'branch',
+                'enabled' => (bool) config('branch.enabled', true),
+                // Organisational metadata: a Log, but no file area.
+                'capabilities' => ['files' => false, 'log' => true],
+            ],
         ];
 
         foreach ($modules as $module) {

@@ -129,6 +129,27 @@ class Workspace extends Model implements FileOwner
     }
 
     /**
+     * Can the user manage the Branch module (Phase 1 organisational
+     * foundation) in this workspace — create/edit/archive branches, assign
+     * staff and managers? Held by Admins and Editors via the `manage
+     * branches` permission (super-admins and "manage all files" holders
+     * always pass), mirroring `canManageEquipment`. Viewing branches needs no
+     * permission: every workspace member can see the org structure.
+     */
+    public function canManageBranches(User $user, ?Workspace $workspace = null): bool
+    {
+        if ($user->isSuperAdmin() || $user->can('manage all files')) {
+            return true;
+        }
+
+        if (! $user->belongsToWorkspace($this)) {
+            return false;
+        }
+
+        return $this->checkScopedPermission($user, 'manage branches');
+    }
+
+    /**
      * Run a Spatie permission check with this tenant active as the team scope,
      * then restore the previous scope. Avoids leaking the current request's
      * team id into authorization questions about *this* tenant.

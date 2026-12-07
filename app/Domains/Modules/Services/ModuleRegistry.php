@@ -319,6 +319,7 @@ class ModuleRegistry
         return [
             'equipment' => (bool) config('equipment.enabled', true),
             'equipment_category' => (bool) config('equipment_category.enabled', true),
+            'branch' => (bool) config('branch.enabled', true),
         ];
     }
 }

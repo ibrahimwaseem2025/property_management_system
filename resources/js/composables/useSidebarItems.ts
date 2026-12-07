@@ -33,6 +33,7 @@ export function useSidebarItems() {
     // Enabled-modules map, shared from the `modules` registry (see ModuleRegistry).
     const equipmentEnabled = computed(() => page.props.modules?.equipment?.enabled ?? false);
     const equipmentCategoryEnabled = computed(() => page.props.modules?.equipment_category?.enabled ?? false);
+    const branchEnabled = computed(() => page.props.modules?.branch?.enabled ?? false);
     const canManageEmailTemplates = computed(() => page.props.auth?.can?.manage_email_templates === true);
 
     // The workspace the rail is scoped to. `current_workspace` is resolved on
@@ -67,6 +68,11 @@ export function useSidebarItems() {
                 { id: 'my-dashboard', href: wsHref('/dashboard'), label: t('rail.dashboard'), icon: 'home', match: railMatch((s) => s.startsWith('/dashboard')) },
                 { id: 'files', href: wsHref('/files'), label: t('rail.files'), icon: 'disk', match: railMatch((s) => s.startsWith('/files') && !s.startsWith('/files/company')), hideWhen: () => !globalFilesEnabled.value || !ws?.files_feature_enabled },
                 { id: 'company-files', href: wsHref('/files/company'), label: t('rail.company_files'), icon: 'workspace', match: railMatch((s) => s.startsWith('/files/company')), hideWhen: () => !tenancyEnabled.value || !globalFilesEnabled.value || !ws?.company_files_enabled || !canViewCompanyFiles.value },
+                // The Branch module — the Phase 1 organisational foundation
+                // (Malé / Hulhumalé / Villingili). Gated by the `modules`
+                // registry like the other modules; every member may view the
+                // org structure, so there is no extra permission gate here.
+                { id: 'branches', href: wsHref('/branches'), label: t('rail.branches'), icon: 'workspace', match: railMatch((s) => s.startsWith('/branches')), hideWhen: () => !branchEnabled.value },
                 // The Equipment module — the template for real file-owning
                 // modules (Car, Medicine, …). Gated by the `modules` registry,
                 // so toggling it off in /admin/modules hides this entry. The

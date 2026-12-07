@@ -12,7 +12,7 @@ services:
       - "${REVERB_HOST_PORT:-8080}:8080"
     volumes:
       # Full project bind-mount for live code editing.
-      - .:/var/www/html
+      - .:/var/www/html:Z
       # Named volumes shadow the bind-mount for vendor/ and node_modules/.
       # Docker populates them from the pre-built image on first creation, which
       # avoids slow bind-mount IO on Docker Desktop (macOS/Windows) and keeps

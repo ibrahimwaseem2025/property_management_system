@@ -60,6 +60,11 @@ class RoleAndPermissionSeeder extends Seeder
             // admin-level "manage company files". New file-owning modules can add
             // their own "manage <module>" permission the same way.
             'manage equipment',
+            // Branch module (Phase 1 organisational foundation): create / edit /
+            // archive branches and assign their staff + managers. Admins and
+            // Editors — viewing branches needs no permission, every member of
+            // the workspace can see the org structure.
+            'manage branches',
         ];
 
         foreach ($workspacePermissions as $permission) {
@@ -87,6 +92,9 @@ class RoleAndPermissionSeeder extends Seeder
             // Editors manage the Equipment module's content (but not company-file
             // administration).
             'manage equipment',
+            // Editors run the Branch module too (create/edit branches, assign
+            // staff and managers) — same "content editor" carve-out as Equipment.
+            'manage branches',
         ]);
 
         $userRole = Role::firstOrCreate(['name' => 'User']);
