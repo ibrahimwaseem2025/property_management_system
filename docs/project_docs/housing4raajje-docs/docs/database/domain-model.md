@@ -20,7 +20,7 @@ Three separate views, so the proposed model is never confused with the current s
 | Property, PropertyReview | `[TARGET]` | |
 | Viewing, ViewingFeedback, FeedbackReason | `[TARGET]` | |
 | RentalApplication, PropertyMatch | `[TARGET]` | |
-| Lease, LeaseSignature | `[TARGET]` | |
+| Lease, LeaseVersion, LeaseSignature | `[TARGET]` | Immutable version snapshots and exact-version signatures |
 | LeaseCharge, Payment, OwnerPayout | `[TARGET]` | |
 | MaintenanceRequest, MaintenanceUpdate | `[TARGET]` | |
 | Inquiry | `[TARGET]` | Priority "Could" |
@@ -68,7 +68,8 @@ erDiagram
     CLIENT_PROFILE ||--o{ PROPERTY_MATCH : "is suggested in"
     RENTAL_APPLICATION ||--o| LEASE : "becomes"
     PROPERTY ||--o{ LEASE : "is let under"
-    LEASE ||--o{ LEASE_SIGNATURE : "is signed via"
+    LEASE ||--o{ LEASE_VERSION : "has versions"
+    LEASE_VERSION ||--o{ LEASE_SIGNATURE : "is signed via"
     LEASE ||--o{ LEASE_CHARGE : "bills"
     LEASE_CHARGE ||--o{ PAYMENT : "is settled by"
     LEASE ||--o{ OWNER_PAYOUT : "yields"
@@ -103,10 +104,6 @@ erDiagram
     client_profiles ||--o{ client_preferred_districts : "prefers"
     districts ||--o{ client_preferred_districts : "preferred in"
 
-    users {
-        bigint id PK
-        string account_type "staff owner client - NEW"
-    }
     branches {
         bigint id PK
         bigint workspace_id FK
@@ -242,7 +239,8 @@ erDiagram
     owner_profiles ||--o{ leases : "lessor"
     client_profiles ||--o{ leases : "lessee"
     leases |o--o{ leases : "renewed_from"
-    leases ||--o{ lease_signatures : "signed via"
+    leases ||--o{ lease_versions : "has versions"
+    lease_versions ||--o{ lease_signatures : "signed via"
     leases ||--o{ lease_charges : "bills"
     lease_charges ||--o{ payments : "settled by"
     payments |o--o{ payments : "reverses"
@@ -262,22 +260,25 @@ erDiagram
         bigint created_by_user_id FK
         bigint approved_by_user_id FK
         bigint renewed_from_lease_id FK
-        int version
         int term_months
         date start_date
         date end_date
-        decimal monthly_rent
-        decimal security_deposit_amount
-        decimal advance_rent_amount
-        string payment_method
-        decimal management_fee_rate
         string status
+    }
+    lease_versions {
+        bigint id PK
+        bigint lease_id FK
+        int version_number
+        string lease_reference
+        json terms_snapshot
+        bigint contract_file_item_id FK
         string document_hash
+        bigint created_by_user_id FK
+        datetime created_at
     }
     lease_signatures {
         bigint id PK
-        bigint lease_id FK
-        int lease_version
+        bigint lease_version_id FK
         bigint signer_user_id FK
         string signer_role
         string status
@@ -390,10 +391,15 @@ classDiagram
         +complete(feedback)
     }
     class Lease {
-        +version
         +status
         +isLive() bool
         +computeEndDate() date
+    }
+    class LeaseVersion {
+        +versionNumber
+        +termsSnapshot
+        +documentHash
+        +immutable
     }
     class LeaseLifecycle {
         <<service>>
@@ -436,7 +442,8 @@ classDiagram
     ClientProfile "1" --> "*" RentalApplication
     Property "1" --> "*" Viewing
     RentalApplication "1" --> "0..1" Lease
-    Lease "1" --> "*" LeaseSignature
+    Lease "1" --> "*" LeaseVersion
+    LeaseVersion "1" --> "*" LeaseSignature
     Lease "1" --> "*" LeaseCharge
     LeaseCharge "1" --> "*" Payment
     Property "1" --> "*" MaintenanceRequest

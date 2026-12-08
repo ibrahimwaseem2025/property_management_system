@@ -32,21 +32,21 @@ Status values: **accepted** (supported by the project brief and/or verified impl
 - **Rationale:** Staff work across branches; roles are team-scoped in Spatie (R-02), so A would triplicate roles and need role switching; managers need cross-branch reporting; the brief forbids per-branch workspaces. Phase 1 already implements B.
 - **Consequences:** Branch isolation must be built explicitly (ADR-005); every branch-owned table carries `branch_id`; "multi-tenant" in the assignment is satisfied by the kit's tenant capability, with one tenant in production.
 
-## ADR-002 Single-workspace deployment mode — proposed
-- **Context:** Kit supports `WORKSPACES_ENABLED` true/false; false binds a default workspace and mounts routes at root.
-- **Problem:** Which mode for production and demo?
-- **Options:** (A) tenancy on, one workspace; (B) tenancy off.
-- **Decision:** B (single-tenant mode) for URLs and UX, while keeping `workspace_id` on every table.
-- **Rationale:** No workspace picker/URL prefix for owners and clients; keeps scalability path.
-- **Consequences:** Verify that every kit feature used (chat, dashboard, files) works in mode B; tests should run in both modes for shared code.
+## ADR-002 Single-workspace deployment mode — accepted target
+- **Context:** The kit supports `WORKSPACES_ENABLED` true/false. True uses `/w/{workspace}` routes and ResolveWorkspace; false binds a default workspace and mounts the same routes at root.
+- **Problem:** Which mode should Housing 4 Raajje use?
+- **Options:** (A) keep Workspaces enabled with one workspace; (B) disable Workspace resolution and preserve only one default workspace.
+- **Decision:** A. Keep `WORKSPACES_ENABLED=true` and seed one Workspace for Housing 4 Raajje. Use the existing workspace resolver and role team scope; do not replace them with hardcoded assumptions.
+- **Rationale:** Workspace isolation is implemented, tested and reused by files, chat and activity. A multi-workspace architecture remains possible without adding branch as a second tenant.
+- **Consequences:** Production can use one workspace slug and optional workspace switching. A later real multi-tenant deployment remains bounded by `workspace_id` and composite constraints. Disabling Workspaces requires a separate approved change and evidence of a concrete failure.
 
-## ADR-003 Owners and clients as users with profile tables and a portal — proposed
-- **Context:** Owners/clients need login, verification, MFA; kit has one `users` table with workspace membership.
-- **Problem:** Separate authentication tables, separate guard, or profiles on `users`?
-- **Options:** (A) separate `owners`/`clients` auth tables; (B) `users.account_type` + `owner_profiles`/`client_profiles` + route groups; (C) roles only, no profile tables.
-- **Decision:** B. External users are workspace members with role `owner`/`client`; staff app and `/portal` are separate route groups and layouts.
-- **Rationale:** Reuses Fortify, verification, 2FA, ban, notifications, chat; avoids duplicated auth (brief rule). Profile tables hold identity/bank/preferences cleanly; C would overload `users`.
-- **Consequences:** Must filter by `account_type` in all member lists, chat pickers, branch staff pickers and dashboard counts (SR-17/18); `account_type` immutable; membership alone no longer implies staff.
+## ADR-003 Owners and clients as external profiles — proposed
+- **Context:** Owners/clients need login, verification and self-service records. The kit currently has one `users` table and a separate `workspace_user` staff membership table.
+- **Problem:** How should external identity be represented without making owners/clients appear as staff?
+- **Options:** (A) separate authentication tables; (B) a global `users.account_type`; (C) normal `users` identities with workspace-scoped OwnerProfile/ClientProfile records and no automatic `workspace_user` staff membership.
+- **Decision:** C. Profile tables hold owner/client business data. Staff are identified by actual workspace membership plus team-scoped Spatie roles; external users are authorised through profile ownership and explicit relationship rows.
+- **Rationale:** A global account type is not workspace-scoped and can conflict if the same person acts as staff in one workspace and owner/client in another. C reuses Fortify and also prevents external identities entering member lists, chat participant lists and branch staff pickers.
+- **Consequences:** Every staff-only picker filters workspace members and staff roles. Portal routes use profile ownership policies. The exact external-membership implementation is PENDING CONFIRMATION; the system must not bypass Workspace isolation if external users are later admitted to a workspace.
 
 ## ADR-004 Role model and super-admin restriction — proposed
 - **Context:** Kit roles Admin/Editor/User; `is_super_admin` bypasses via `Gate::before`.
@@ -75,7 +75,7 @@ Status values: **accepted** (supported by the project brief and/or verified impl
 - **Consequences:** Matchmaker results are suggestions (`property_matches`), not decisions; `not_selected` handled at lease activation (BR-35).
 
 ## ADR-008 Lease lifecycle, versioning and approval — proposed
-- **Decision:** States draft → pending_approval → awaiting_signatures → active → expired/terminated/cancelled; terms frozen at `awaiting_signatures`; edits create a new `version` and void signatures; manager approval (UD-06); one live lease per property via partial unique index; renewals are new leases.
+- **Decision:** States draft → pending_approval → awaiting_signatures → active → expired/terminated/cancelled; terms frozen at `awaiting_signatures`; edits create a new immutable `lease_versions` row and void signatures; signatures reference `lease_version_id`; manager approval (UD-06); one live lease per property via partial unique index; renewals are new leases.
 - **Rationale:** Prevents signing a document that later changes; keeps history; four-eyes control.
 - **Consequences:** Contract PDF + hash per version; services own transitions.
 

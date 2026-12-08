@@ -47,7 +47,7 @@ flowchart TD
         B --> H[Verify email and phone]
     end
     subgraph System
-        B --> C{Valid and adult?}
+        B --> C{Registration validation complete; age rule PENDING CONFIRMATION PC-01?}
         C -- no --> B
         C -- yes --> D[Create user client and profile pending]
         D --> E[Notify home-branch queue]
@@ -137,6 +137,7 @@ flowchart TD
 
 ### WF-06 Viewing appointment and feedback
 **Related:** UC-11, BR-40..46.
+**Relationship:** a viewing is for the exact property and may optionally be linked to a rental application. It is not the parent of an application; an approved application may lead to a viewing, and one or both workflows may be staff-managed.
 ```mermaid
 flowchart TD
     subgraph Client
@@ -175,7 +176,7 @@ flowchart TD
         D -- approve --> E[Freeze terms]
     end
     subgraph System
-        E --> F[Generate PDF and SHA-256 hash]
+        E --> F[Create immutable lease_version, generate PDF and SHA-256 hash]
         F --> G[Status awaiting signatures - notify parties]
         N{Both signed current version?} -- yes --> O[Activate lease]
         O --> P[Property rented, charges generated, other applications not selected]
@@ -183,7 +184,7 @@ flowchart TD
     subgraph Parties["Owner and client"]
         G --> H[Read contract and consent]
         H --> I{Sign or decline}
-        I -- sign --> J[Record signature with hash, time, IP]
+        I -- sign --> J[Record signature against lease_version_id with hash, time, IP]
         J --> N
         I -- decline --> K[Notify manager]
     end
@@ -336,9 +337,9 @@ sequenceDiagram
     Party->>C: POST sign lease with consent and signature
     C->>P: authorize sign - is party and lease awaiting signatures
     P-->>C: allowed
-    C->>S: sign(lease, user, input, ip, agent)
-    S->>D: check hash equals lease document_hash for current version
-    S->>D: insert or update signature signed
+    C->>S: sign(current lease version, user, input, ip, agent)
+    S->>D: check hash equals lease_versions.document_hash
+    S->>D: insert signature with lease_version_id
     S->>L: tryActivate(lease)
     alt both parties signed current version
         L->>D: set lease active, property rented, generate charges
@@ -366,7 +367,7 @@ sequenceDiagram
     R->>D: lock charge row
     R->>R: amount not above outstanding
     R->>D: insert payment receipt with receipt_number
-    R->>D: recompute charge status
+    R->>D: derive charge balance and status from receipts and reversals
     R->>Q: dispatch PaymentRecorded notification
     R-->>C: payment
     C-->>Staff: receipt shown
@@ -401,7 +402,7 @@ sequenceDiagram
     participant BA as BranchAccess
     participant Ctl as Controller
     U->>M: request with route model
-    M->>M: auth, verified, MFA, ResolveWorkspace, account type
+    M->>M: auth, verified, MFA, ResolveWorkspace, staff role or external profile
     M->>Pol: authorize ability on model
     Pol->>Pol: permission via Spatie team role
     Pol->>BA: branch ids for user
@@ -510,7 +511,7 @@ stateDiagram-v2
         paid --> due: reversal
     }
 ```
-Signature states: `pending → signed | declined`, and `pending/signed → voided` on version change (stored in `lease_signatures.status`).
+Lease versions are immutable snapshots. Signature states are `pending → signed | declined`, and `pending/signed → voided` on a version change. Signatures reference `lease_version_id`, not a separate loose version number.
 
 ### ST-07 Maintenance
 ```mermaid

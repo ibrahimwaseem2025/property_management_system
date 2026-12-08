@@ -1,17 +1,20 @@
 # Final Design Review, Cross-Validation and Z.ai Readiness
 
-Review date: 2026-12-07. Reviewer: the author of this package (self-review, so treat as a checklist, not an independent audit).
+Review date: 2026-12-08. Reviewer: source-corrected documentation review.
 
 ## 1. Validation performed
 
 | Check | Method | Result |
 |---|---|---|
-| Mermaid syntax | All 45 Mermaid blocks extracted and parsed with the Mermaid 10.9.3 parser; parser sanity-tested to reject broken input | **45/45 parse**. Not visually rendered: check layout in your viewer (GitHub, Mermaid Live) |
-| PlantUML (FUN-01) | Not machine-validated | Paste into plantuml.com to confirm |
+| Mermaid syntax | Manual cross-document review; Mermaid CLI could not be completed in this environment | **Not claimed parsed.** Render in Mermaid Live/GitHub for visual validation |
+| PlantUML (FUN-01) | `plantuml -checkonly` validation | Passed syntax validation |
 | Schema ↔ dictionary ↔ ERD | Script compared table names and ERD attribute names against the dictionary | Consistent. Only expected differences (kit tables `workspaces`, `users.id`, `file_items` documented as existing/changes) |
 | Rule IDs referenced exist | Manual | BR/UD/ADR/SR ids used in other docs exist; re-check after edits |
 | Existing vs target claims | Manual | Only branches/branch_user/branch module and kit features are tagged existing; all else `[TARGET]` |
-| Facts about code | **Not verified** | No source code was available; all `[EXISTING]` claims come from the baseline docs |
+| Facts about code | Source verification | Current migrations, models, routes and BranchController/test inventory were inspected; `[EXISTING]` claims are limited to capabilities evidenced in source |
+| Workspace and branch architecture | Source verification | Workspaces remain enabled; `BelongsToWorkspace`, ResolveWorkspace/BindDefaultWorkspace and Phase 1 Branch tables are evidenced |
+| Lease version model | Cross-document edit | `lease_versions` is the immutable snapshot; signatures reference `lease_version_id` |
+| SYS-04 application/viewing direction | Cross-document edit | Applications lead to possible viewings; a viewing points to property and optionally application |
 
 ## 2. Contradictions and tensions found
 
@@ -51,7 +54,7 @@ Reviewed as if I were the agent about to start Phase 2.
 |---|---|---|
 | Kit's exact Laravel/Spatie versions and Spatie teams config | Wrong API calls | Agent must read `composer.lock` first |
 | How `file_items` tags image vs document, and quota behaviour for external users | Incorrect file policy | Inspect `FileItem`, `FileOwner` |
-| Whether single-tenant mode (`WORKSPACES_ENABLED=false`) works with chat/dashboard/files | Broken routes | Run the app in both modes |
+| Whether the chosen Workspace configuration preserves isolation and works with chat/dashboard/files | Broken routes or cross-tenant assumptions | Keep `WORKSPACES_ENABLED=true`; run one-workspace integration and isolation tests |
 | Exact district list and the district → branch mapping | Auto-assignment is wrong | **Business input needed** |
 | Phone verification and SMS provider | Registration flow blocked | Decide email-only / manual phone verification for the coursework |
 | Fee model | Earnings wrong | UD-03 |
@@ -78,7 +81,7 @@ Reviewed as if I were the agent about to start Phase 2.
 
 ## 6. Known limitations of this package
 
-- Written without access to the source code or to the assignment's original UI; facts about the code are second-hand.
+- The source review did not add implementation code or change migrations; some target-domain entities remain documented only, not implemented.
 - Research on rental workflow, viewing, lease lifecycle, payment and maintenance practice is not backed by peer-reviewed sources (`research/research-summary.md` §1).
 - Maldivian legal points rely on secondary sources and one government press release; no statute text was read.
 - The diagram set is large; for the report, select by priority "H" in `diagrams/catalogue.md` and redraw in your own style.

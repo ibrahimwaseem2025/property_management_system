@@ -11,8 +11,8 @@ Nothing here is invented; each FR cites its assignment requirement (AR-nn). Item
 | Branch Manager | Staff | Assignment §1A | Branches where they are `branches.manager_id` | Workspace role `[TARGET]` |
 | Staff / Property Specialist | Staff | Assignment §1A | Branches they are assigned to (`branch_user`), possibly several | Workspace role `[TARGET]` |
 | Receptionist / Front Desk | Staff | Assignment §1A | Assigned branches | Workspace role `[TARGET]` |
-| Property Owner | External | Assignment §1B | Own properties only | `users.account_type = owner` `[TARGET]` |
-| Client (Tenant) | External | Assignment §1B | Own records only | `users.account_type = client` `[TARGET]` |
+| Property Owner | External | Assignment §1B | Own properties only | OwnerProfile linked to `users`; no global account type `[TARGET]` |
+| Client (Tenant) | External | Assignment §1B | Own records only | ClientProfile linked to `users`; no global account type `[TARGET]` |
 | System (scheduler/queue) | Internal | FR-2, matchmaker, lease timeline | n/a | No account |
 | Email / SMS provider | External system | FR-2 | n/a | Integration |
 

@@ -10,10 +10,9 @@ Existing kit tables (`users`, `workspaces`, `workspace_user`, `file_items`, `con
 
 ## 1. Changes to existing tables
 
-### 1.1 `users` — add column `[TARGET]`
-| Column | Type | Null | Constraint | Allowed values | Description |
-|---|---|---|---|---|---|
-| account_type | string(10) | NO | default `staff`; CHECK | `staff`, `owner`, `client` | Actor family; drives route group, registration rules, staff pickers. Immutable (BR-11). Existing rows → `staff` |
+### 1.1 `users` — no new account-type column `[DECISION PENDING]`
+
+Do not add a global `account_type` column to `users` until ADR-003 is approved. The proposed design uses normal user authentication plus workspace-scoped staff membership and separate OwnerProfile/ClientProfile records. Staff-only pickers must filter workspace membership and team-scoped roles, not infer an actor family from `account_type`.
 
 ### 1.2 `conversations` — add columns `[TARGET]`
 | Column | Type | Null | Constraint | Allowed values | Description |
@@ -46,7 +45,7 @@ No column change. New polymorphic owner aliases: `property` (images, ownership d
 | Column | Type | Null | Constraint | Description |
 |---|---|---|---|---|
 | branch_id | bigint | NO | PK part, FK → branches CASCADE | |
-| user_id | bigint | NO | PK part, FK → users CASCADE; index | Must be `account_type = staff` and a workspace member (BR-06 — **new rule**) |
+| user_id | bigint | NO | PK part, FK → users CASCADE; index | Must be an internal staff workspace member (BR-06 — target invariant) |
 | created_at, updated_at | timestamp | YES | | Assignment moment |
 
 ### 2.3 `districts` `[TARGET]` — scope W (reference data, Admin-managed)
@@ -68,7 +67,7 @@ No column change. New polymorphic owner aliases: `property` (images, ownership d
 |---|---|---|---|---|---|
 | id | bigint | NO | PK | | |
 | workspace_id | bigint | NO | FK CASCADE | | |
-| user_id | bigint | NO | FK → users RESTRICT; UNIQUE | account_type=owner | Identity |
+| user_id | bigint | NO | FK → users RESTRICT; UNIQUE | External owner identity | Identity |
 | branch_id | bigint | NO | FK → branches RESTRICT | | Registering branch (BR-18) |
 | id_type | string(15) | NO | CHECK | `national_id`, `passport` | AR-03 |
 | id_number | text | NO | **encrypted cast** | | National ID/passport (NFR-S02) |
@@ -88,7 +87,7 @@ No column change. New polymorphic owner aliases: `property` (images, ownership d
 |---|---|---|---|---|---|
 | id | bigint | NO | PK | | |
 | workspace_id | bigint | NO | FK CASCADE | | |
-| user_id | bigint | NO | FK RESTRICT; UNIQUE | account_type=client | |
+| user_id | bigint | NO | FK RESTRICT; UNIQUE | External client identity | |
 | branch_id | bigint | NO | FK RESTRICT | | Home branch for relationship management |
 | managed_by_user_id | bigint | YES | FK → users SET NULL | staff | Relationship staff (AR-33) |
 | sex | string(10) | NO | CHECK | `male`, `female` | AR-04. **Never used in matching/decisions (BR-15)** |
@@ -107,6 +106,17 @@ No column change. New polymorphic owner aliases: `property` (images, ownership d
 |---|---|---|---|---|
 | client_profile_id | bigint | NO | PK part, FK CASCADE | |
 | district_id | bigint | NO | PK part, FK CASCADE | Preferred area (AR-19) |
+
+### 3.4 `identity_registry` `[TARGET]`
+| Column | Type | Null | Constraint | Description |
+|---|---|---|---|---|
+| id | bigint | NO | PK | |
+| workspace_id | bigint | NO | FK CASCADE | Tenant scope |
+| document_type | string(15) | NO | CHECK `national_id`,`passport` | |
+| normalized_identity | char(64) | NO | | Hash or blind index of the normalised identity; never store raw value here |
+| owner_profile_id | bigint | YES | FK RESTRICT | At most one identity owner association |
+| client_profile_id | bigint | YES | FK RESTRICT | At most one identity client association |
+UNIQUE(workspace_id, document_type, normalized_identity). Exactly one of `owner_profile_id` and `client_profile_id` must be set. This shared registry prevents a national identity from being registered once in OwnerProfile and again in ClientProfile.
 
 ---
 
@@ -245,20 +255,11 @@ UNIQUE(property_id, client_profile_id). Criteria never include sex/DOB (BR-15).
 | created_by_user_id | bigint | NO | FK RESTRICT | staff | **Executing staff (FR-1)** |
 | approved_by_user_id / approved_at | | YES | FK | manager/admin | BR-52 |
 | renewed_from_lease_id | bigint | YES | self FK SET NULL | | BR-59 |
-| version | smallint | NO | default 1 | | Bumps when terms change after freeze (BR-55) |
 | term_months | smallint | NO | CHECK ≥ 1 | | AR-15 |
 | start_date | date | NO | | | Rent start (AR-24) |
 | end_date | date | NO | CHECK ≥ start_date | computed (BR-53) | |
-| monthly_rent | decimal(12,2) | NO | CHECK > 0 | | AR-22 |
-| security_deposit_amount | decimal(12,2) | NO | default 0, ≥ 0 | | AR-22 (example 23000) |
-| advance_rent_amount | decimal(12,2) | NO | default 0, ≥ 0 | | AR-22 |
-| payment_method | string(20) | NO | CHECK | `bank_deposit`,`online_transfer`,`cash`,`other` | AR-22 |
 | currency | char(3) | NO | default `MVR` | | UD-13 |
-| management_fee_rate | decimal(5,2) | NO | 0–100 | | Snapshot (UD-03) |
 | status | string(25) | NO | default `draft` | `draft`,`pending_approval`,`awaiting_signatures`,`active`,`expired`,`terminated`,`cancelled` | ST-05 |
-| terms_snapshot | json | NO | frozen at `awaiting_signatures` | | Clauses/amounts as signed |
-| contract_file_item_id | bigint | YES | FK → file_items SET NULL | | Generated PDF |
-| document_hash | char(64) | YES | | SHA-256 of contract file | |
 | council_registration_ref | string(60) | YES | | | UD-10 |
 | council_registered_on | date | YES | | | |
 | activated_at, terminated_at | timestamp | YES | | | |
@@ -267,12 +268,25 @@ UNIQUE(property_id, client_profile_id). Criteria never include sex/DOB (BR-15).
 
 Partial UNIQUE `(property_id) WHERE status IN ('awaiting_signatures','active')` (BR-54). Index `(branch_id, status, end_date)`.
 
-### 6.2 `lease_signatures` `[TARGET]`
+### 6.2 `lease_versions` `[TARGET]`
 | Column | Type | Null | Constraint | Allowed | Description |
 |---|---|---|---|---|---|
 | id | bigint | NO | PK | | |
 | lease_id | bigint | NO | FK RESTRICT | | |
-| lease_version | smallint | NO | | | Version being signed |
+| version_number | smallint | NO | | ≥ 1 | Immutable sequential version |
+| lease_reference | string(30) | NO | | | Stable reference at this version |
+| terms_snapshot | jsonb | NO | | | Exact rent, deposit, advance, term and clauses |
+| contract_file_item_id | bigint | YES | FK SET NULL | | Generated contract for this exact version |
+| document_hash | char(64) | NO | | SHA-256 | Integrity hash for the signed document |
+| created_by_user_id | bigint | NO | FK RESTRICT | | Creator |
+| created_at | timestamp | NO | | | Creation time |
+UNIQUE(lease_id, version_number).
+
+### 6.3 `lease_signatures` `[TARGET]`
+| Column | Type | Null | Constraint | Allowed | Description |
+|---|---|---|---|---|---|
+| id | bigint | NO | PK | | |
+| lease_version_id | bigint | NO | FK RESTRICT | | Exact immutable version being signed |
 | signer_user_id | bigint | NO | FK RESTRICT | owner/client user | Must match lease party |
 | signer_role | string(10) | NO | CHECK | `owner`,`client` | |
 | status | string(10) | NO | default `pending` | `pending`,`signed`,`declined`,`voided` | |
@@ -280,12 +294,12 @@ Partial UNIQUE `(property_id) WHERE status IN ('awaiting_signatures','active')` 
 | method | string(15) | YES | | `typed_name`,`drawn` | |
 | typed_name | string(160) | YES | | | |
 | signature_file_item_id | bigint | YES | FK SET NULL | | Drawn image |
-| document_hash | char(64) | YES | | | Hash the signer saw (must equal lease hash for that version) |
+| document_hash | char(64) | NO | | | Must equal `lease_versions.document_hash` |
 | consent_text_version | string(20) | YES | | | Wording shown |
 | ip_address | string(45) | YES | | | IPv4/IPv6 |
 | user_agent | string(255) | YES | | | |
 | decline_reason | string(255) | YES | | | |
-UNIQUE(lease_id, lease_version, signer_role).
+UNIQUE(lease_version_id, signer_role).
 
 ---
 
@@ -301,9 +315,9 @@ UNIQUE(lease_id, lease_version, signer_role).
 | period_start / period_end | date | YES | | | For monthly rent |
 | due_date | date | NO | | | |
 | amount | decimal(12,2) | NO | CHECK > 0 | | |
-| status | string(15) | NO | default `due` | `due`,`partially_paid`,`paid`,`void` | Overdue is derived (BR-73) |
+| voided_at | timestamp | YES | | | Null = active; no stored balance/status column |
 | void_reason | string(255) | YES | | | |
-UNIQUE(lease_id, type, period_start). Index `(lease_id, due_date, status)`, `(due_date, status)`.
+UNIQUE(lease_id, type, period_start). Index `(lease_id, due_date)`, `(due_date, voided_at)`. `paid`, `partially_paid` and `overdue` are derived from receipts and due date, not stored.
 
 ### 7.2 `payments` `[TARGET]` — append-only (no UPDATE/DELETE in app; NFR-D01)
 | Column | Type | Null | Constraint | Allowed | Description |

@@ -4,7 +4,7 @@ Maps each assignment requirement (AR) to the functional requirements, design art
 
 | AR | FR | Design (tables / modules) | Diagrams / docs | Phase | Evidence for submission | Status |
 |---|---|---|---|---|---|---|
-| AR-01 | FR-01 | `users.account_type`, staff provisioning service | UC-01, WF-11, SEC-03 | 2 | Screenshot SS-03; feature test | TARGET |
+| AR-01 | FR-01 | Staff provisioning service; workspace membership; team-scoped role | UC-01, WF-11, SEC-03 | 2 | Screenshot SS-03; feature test | TARGET |
 | AR-02 | FR-02, FR-03 | Owner/client registration, portal routes | UC-03/04, WF-01/02 | 3 | SS-04; tests | PARTIAL |
 | AR-03 | FR-08 | `owner_profiles` (encrypted fields) | DB-02a, UC-03 | 3 | Data dictionary; masking test | TARGET |
 | AR-04 | FR-09 | `client_profiles`, preferred districts | DB-02a, UC-04 | 3 | Data dictionary | TARGET |

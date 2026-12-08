@@ -5,7 +5,7 @@ Tabulations use the **exact fields required by assignment §4D**: use case name,
 ## 1. FUN-01 System use-case diagram
 
 **Purpose:** show which actor does what. Mermaid has no native UML use-case notation, so this is a flowchart approximation; a PlantUML source (true UML notation) follows for the report.
-**Status:** target. UC-02 and UC-23 exist (Phase 1 / kit).
+**Status:** target. UC-02 is `[PHASE-1]`; UC-23 is `[EXISTING]` starter-kit audit/backup capability only and is not a property-domain implementation.
 
 ```mermaid
 flowchart LR
@@ -150,7 +150,7 @@ Format: one table per use case. "BR" = business rules in `business-rules.md`. St
 | Objective | Create an internal account with a role and branch assignments |
 | Preconditions | Admin logged in with MFA; branches exist |
 | Trigger | Admin selects "Add staff" |
-| Normal flow | 1 Admin enters name, email, role. 2 Selects one or more branches (and optionally manager role for a branch). 3 System creates user (`account_type=staff`), workspace membership, role, branch_user rows. 4 Invitation email sent. 5 Staff sets password, enrols MFA at first login |
+| Normal flow | 1 Admin enters name, email, role. 2 Selects one or more branches (and optionally manager role for a branch). 3 System creates or updates the user, workspace membership, team-scoped role and branch_user rows; no global account-type column is assumed. 4 Invitation email sent. 5 Staff sets password, enrols MFA at first login |
 | Alternative flow | A1 Email exists → validation error. A2 Invitation expires → Admin resends. A3 Role requires a branch but none chosen → rejected |
 | Postconditions | Staff can log in after MFA; activity log entry recorded |
 | Business rules | BR-03, BR-06, BR-10, BR-13 |
@@ -176,7 +176,7 @@ Format: one table per use case. "BR" = business rules in `business-rules.md`. St
 | Objective | Create owner account and profile with identity, bank, phone |
 | Preconditions | No existing account with the email or ID |
 | Trigger | Owner opens "Register as owner" |
-| Normal flow | 1 Enter name, email, password. 2 Enter National ID/passport, phone, bank details. 3 System creates `users` (`owner`) + `owner_profiles` (`pending`), sends email verification. 4 Owner verifies email and phone (OTP). 5 Staff verifies identity → profile `active` |
+| Normal flow | 1 Enter name, email, password. 2 Enter National ID/passport, phone, bank details. 3 System creates a `users` identity and `owner_profiles` (`pending`), sends email verification. 4 Owner verifies email and phone (OTP). 5 Staff verifies identity → profile `active` |
 | Alternative flow | A1 Duplicate ID hash → rejected. A2 Phone not verified → cannot submit properties. A3 Staff registers on behalf (walk-in) |
 | Postconditions | Owner can log into portal; branch recorded from registering context |
 | Business rules | BR-10..16 |
@@ -189,7 +189,7 @@ Format: one table per use case. "BR" = business rules in `business-rules.md`. St
 | Objective | Create client account and profile |
 | Preconditions | None |
 | Trigger | Client opens "Register as client" |
-| Normal flow | 1 Enter account details. 2 Enter full name, sex, DOB, contact, max rent, preferred districts. 3 System creates `users` (`client`) + `client_profiles` (`pending`). 4 Email + phone verification. 5 Staff verification → `active` |
+| Normal flow | 1 Enter account details. 2 Enter full name, sex, DOB, contact, max rent, preferred districts. 3 System creates a `users` identity and `client_profiles` (`pending`). 4 Email + phone verification. 5 Staff verification → `active` |
 | Alternative flow | A1 Under-age DOB → rejected. A2 Receptionist enters contact-only update later (FR-10) |
 | Postconditions | Client can search; matchable once active with verified phone + max rent |
 | Business rules | BR-10..18 |

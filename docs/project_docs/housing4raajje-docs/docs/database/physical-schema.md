@@ -6,7 +6,7 @@ Meets assignment §4C (tables, PKs, FKs, relationships). Column types and allowe
 ## 1. Relational schema (notation: `table(PK; FK→target; UK…)`)
 
 ```
-users(id; … ; account_type)                                   [EXISTING + 1 column]
+users(id; …)                                                  [EXISTING]
 workspaces(id; …)                                             [EXISTING]
 branches(id; workspace_id→workspaces; manager_id→users; UK(workspace_id,slug), UK(workspace_id,name), UK(workspace_id,code))   [PHASE-1]
 branch_user(PK(branch_id,user_id); branch_id→branches; user_id→users)                                                          [PHASE-1]
@@ -27,8 +27,9 @@ viewing_feedback_reasons(PK(viewing_feedback_id,feedback_reason_id); viewing_fee
 rental_applications(id; workspace_id→workspaces; branch_id→branches; property_id→properties; client_profile_id→client_profiles; reviewed_by_user_id→users)
 property_matches(id; workspace_id→workspaces; branch_id→branches; property_id→properties; client_profile_id→client_profiles; actioned_by_user_id→users; UK(property_id,client_profile_id))
 
-leases(id; workspace_id→workspaces; branch_id→branches; property_id→properties; owner_profile_id→owner_profiles; client_profile_id→client_profiles; application_id→rental_applications UK; created_by_user_id→users; approved_by_user_id→users; renewed_from_lease_id→leases; contract_file_item_id→file_items; UK(workspace_id,lease_number))
-lease_signatures(id; lease_id→leases; signer_user_id→users; signature_file_item_id→file_items; UK(lease_id,lease_version,signer_role))
+leases(id; workspace_id→workspaces; branch_id→branches; property_id→properties; owner_profile_id→owner_profiles; client_profile_id→client_profiles; application_id→rental_applications UK; created_by_user_id→users; approved_by_user_id→users; renewed_from_lease_id→leases; UK(workspace_id,lease_number))
+lease_versions(id; lease_id→leases; version_number; lease_reference; terms_snapshot; contract_file_item_id→file_items; document_hash; created_by_user_id→users; UK(lease_id,version_number))
+lease_signatures(id; lease_version_id→lease_versions; signer_user_id→users; signature_file_item_id→file_items; UK(lease_version_id,signer_role))
 lease_charges(id; workspace_id→workspaces; lease_id→leases; UK(lease_id,type,period_start))
 payments(id; workspace_id→workspaces; branch_id→branches; lease_id→leases; charge_id→lease_charges; recorded_by_user_id→users; reverses_payment_id→payments; proof_file_item_id→file_items; UK(workspace_id,receipt_number))
 owner_payouts(id; workspace_id→workspaces; branch_id→branches; owner_profile_id→owner_profiles; property_id→properties; lease_id→leases; approved_by_user_id→users; statement_file_item_id→file_items; UK(lease_id,period_month))
@@ -51,7 +52,7 @@ Principle: **business history is never cascaded away.** CASCADE only for pure ch
 | `*_by_user_id` that evidences an action (created_by, recorded_by, reviewer, author, signer) | RESTRICT | Never lose who did it; users are soft-deleted/banned, not removed |
 | `districts.branch_id` | RESTRICT | Branch with districts cannot be deleted; archive instead |
 | `properties.*` (owner_profile, branch, district) | RESTRICT | |
-| `rental_applications`, `viewings`, `leases`, `lease_charges`, `payments`, `owner_payouts`, `maintenance_requests` → property/lease/profile | RESTRICT | Financial/legal history |
+| `rental_applications`, `viewings`, `leases`, `lease_versions`, `lease_signatures`, `lease_charges`, `payments`, `owner_payouts`, `maintenance_requests` → property/lease/profile/version | RESTRICT | Financial/legal/application history |
 | `viewing_feedback.viewing_id`, `viewing_feedback_reasons`, `property_reviews.property_id`, `maintenance_updates.request_id`, `client_preferred_districts`, `property_matches.*` | CASCADE | Pure children |
 | `*_file_item_id` → file_items | SET NULL | Losing a file must not delete the record |
 | `branch_user` | CASCADE | Phase 1 |
@@ -68,7 +69,7 @@ Principle: **business history is never cascaded away.** CASCADE only for pure ch
 | viewings | `(branch_id, status, scheduled_at)`, `(property_id, status)`, `(escort_staff_id, scheduled_at)` | Calendars, counters, double-booking check |
 | rental_applications | `(branch_id, status)`, `(client_profile_id, status)` | Queues, "my applications" |
 | leases | `(branch_id, status, end_date)` | Renewal scan |
-| lease_charges | `(due_date, status)`, `(lease_id, due_date, status)` | Overdue scan, ledger |
+| lease_charges | `(due_date, voided_at)`, `(lease_id, due_date)` | Overdue scan, ledger; paid status is derived |
 | payments | `(lease_id, paid_on)`, `(branch_id, paid_on)` | Statements, reports |
 | owner_payouts | `(owner_profile_id, period_month)` | Earnings dashboard |
 | maintenance_requests | `(branch_id, status, priority)`, `(property_id)` | Triage board |
@@ -92,7 +93,7 @@ Enumerations listed in the data dictionary are PHP backed enums, one class per c
 | Layer | Mechanism | Protects against |
 |---|---|---|
 | 1 Workspace | `ResolveWorkspace` + `BelongsToWorkspace` global scope `[EXISTING]` | Cross-tenant leakage |
-| 2 Account type | Route groups: staff app vs `/portal`; `EnsureAccountType` middleware | Owners/clients reaching staff screens |
+| 2 Account classification | Staff route: workspace membership + team role; portal route: OwnerProfile/ClientProfile ownership | Owners/clients reaching staff screens |
 | 3 Branch | `BranchAccess::branchIdsFor($user)` + per-model `scopeVisibleTo($query, $user)` + policy `view/update` | Staff of branch A reading branch B |
 | 4 Ownership | Owner/client policies compare `profile.user_id = auth id` through the relation | IDOR across owners/clients (R-03, R-05) |
 | 5 Field level | Resource classes/props whitelist per role; encrypted + masked sensitive fields | Over-exposure inside an allowed record |
@@ -104,18 +105,19 @@ Enumerations listed in the data dictionary are PHP backed enums, one class per c
 
 ## 7. Migration plan (order and compatibility with Phase 1)
 
-1. `add_account_type_to_users` (default `staff`; backfill).
-2. `add_code_to_branches` (nullable; seed B1–B3).
+1. No global `account_type` migration until the owner/client account model is approved.
+2. `add_code_to_branches` only if the optional display code is approved.
 3. `create_districts_table` + seeder (data supplied by the business; **placeholder list must be confirmed**).
 4. `create_owner_profiles_table`, `create_client_profiles_table`, `create_client_preferred_districts_table`.
 5. `create_properties_table`, `create_property_reviews_table`.
-6. `create_feedback_reasons_table` + seeder; `create_viewings_table`, `create_viewing_feedback_table`, `create_viewing_feedback_reasons_table`.
+6. `create_feedback_reasons_table` + seeder.
 7. `create_rental_applications_table`, `create_property_matches_table`.
-8. `create_leases_table`, `create_lease_signatures_table`.
-9. `create_lease_charges_table`, `create_payments_table`, `create_owner_payouts_table`.
-10. `create_maintenance_requests_table`, `create_maintenance_updates_table`.
-11. `add_context_to_conversations`.
-12. `create_inquiries_table`.
+8. `create_viewings_table`, `create_viewing_feedback_table`, `create_viewing_feedback_reasons_table` (after rental applications because `viewings.application_id` FK is optional).
+9. `create_leases_table`, `create_lease_versions_table`, `create_lease_signatures_table`.
+10. `create_lease_charges_table`, `create_payments_table`, `create_owner_payouts_table`.
+11. `create_maintenance_requests_table`, `create_maintenance_updates_table`.
+12. `add_context_to_conversations`.
+13. `create_inquiries_table`.
 
 Rules for every migration: additive only; no edits to Phase 1 migrations; each has a down(); factories + seeders + `migrate:fresh` check; modules registered (`modules` row, morph alias, capabilities `files`/`log`) like `branch`.
 
