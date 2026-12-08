@@ -11,10 +11,14 @@
             "id": "c1596385dcb245f0",
             "type": "leaf",
             "state": {
-              "type": "empty",
-              "state": {},
+              "type": "markdown",
+              "state": {
+                "file": "docs/project_docs/housing4raajje-docs/docs/database/data-dictionary.md",
+                "mode": "source",
+                "source": false
+              },
               "icon": "lucide-file",
-              "title": "New tab"
+              "title": "data-dictionary"
             }
           }
         ]
@@ -186,6 +190,12 @@
   },
   "active": "c1596385dcb245f0",
   "lastOpenFiles": [
+    "docs/screenshots/welcome.png",
+    "docs/screenshots/system.png",
+    "docs/screenshots/dashboard.png",
+    "docs/screenshots/admin.png",
+    "docs/architecture/sequence-diagrams.md",
+    "docs/architecture/system-flow.md",
     "docs/phases/phase_1/AUDIT-REPORT.md",
     "CODE_OF_CONDUCT.md",
     "README.md",

@@ -4,17 +4,17 @@ Audit date: 2026-12-07 · Auditor: developer-assistant · Mode: read-only (no so
 
 ## 1. Git and commit information
 
-| Item | Value |
-| --- | --- |
-| Current branch (cloud workspace) | `dev` (local-only, no upstream configured) |
-| Current commit | `6322685d16ff916d56f0c6617f515a4634f75b45` |
-| Subject | "Branch module — Phase 1 organisational foundation" |
-| Timestamp | 2026-12-06 22:15:20 +0000 |
-| Commits created during Phase 1 | Exactly one (`6322685`); base is `5de2d37` |
-| Pushed to remote? | **NO.** `origin/dev` exists on GitHub but sits at `5de2d37` (the base). Local `dev` is one commit ahead. |
-| Remote URL | `https://github.com/ibrahimwaseem2025/property_management_system.git` |
-| Uncommitted changes | None — `git status --porcelain` is empty |
-| Where the work lives | Only in this cloud workspace (as commit `6322685` on local `dev`) + the recovery artifacts exported next to this report |
+| Item                             | Value                                                                                                                   |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Current branch (cloud workspace) | `dev` (local-only, no upstream configured)                                                                              |
+| Current commit                   | `6322685d16ff916d56f0c6617f515a4634f75b45`                                                                              |
+| Subject                          | "Branch module — Phase 1 organisational foundation"                                                                     |
+| Timestamp                        | 2026-12-06 22:15:20 +0000                                                                                               |
+| Commits created during Phase 1   | Exactly one (`6322685`); base is `5de2d37`                                                                              |
+| Pushed to remote?                | **NO.** `origin/dev` exists on GitHub but sits at `5de2d37` (the base). Local `dev` is one commit ahead.                |
+| Remote URL                       | `https://github.com/ibrahimwaseem2025/property_management_system.git`                                                   |
+| Uncommitted changes              | None — `git status --porcelain` is empty                                                                                |
+| Where the work lives             | Only in this cloud workspace (as commit `6322685` on local `dev`) + the recovery artifacts exported next to this report |
 
 ## 2. Files changed — complete inventory (24 files, +2,250 / −0)
 

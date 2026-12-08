@@ -52,3 +52,7 @@ cr.md
 
 # Playwright MCP browser snapshots (ad-hoc verification output)
 /.playwright-mcp
+
+
+
+.obsidian/
