@@ -4,14 +4,16 @@ Everything here is `[TARGET]` unless tagged. Research basis: R-01…R-05 (Larave
 
 ## 1. Actors and account model
 
-| Role key (Spatie, team = workspace) | Actor | `account_type` | Branch scope rule |
+No global `users.account_type` field is documented as implemented or approved. Staff accounts are workspace members with team-scoped roles and optional `branch_user` membership. Owner/client accounts are normal authenticated users with OwnerProfile/ClientProfile records and ownership policies. This avoids showing external users in staff lists or allowing a role to transfer across workspaces.
+
+| Role key (Spatie, team = workspace) | Actor | External/profile identity | Branch scope rule |
 |---|---|---|---|
 | `admin` | System Administrator | staff | All branches |
 | `branch_manager` | Branch Manager | staff | Branches where `branches.manager_id = user` (always also in `branch_user`) |
 | `property_specialist` | Staff / Property Specialist | staff | Branches in `branch_user` |
 | `receptionist` | Receptionist | staff | Branches in `branch_user` |
-| `owner` | Property Owner | owner | Own properties/leases only |
-| `client` | Client / Tenant | client | Own applications/leases/payments only |
+| `owner` | Property Owner | OwnerProfile | Own properties/leases only |
+| `client` | Client / Tenant | ClientProfile | Own applications/leases/payments only |
 
 Existing roles `Admin/Editor/User` `[EXISTING]`: `Admin` becomes System Administrator. `Editor` and `User` are retired or left unassigned (UD-02). Platform flag `is_super_admin` `[EXISTING]` is for the platform operator/developer only, not for company staff (ADR-004).
 
@@ -25,7 +27,7 @@ flowchart TD
     M -- no --> X2[Redirect to MFA setup or challenge]
     M -- yes --> W{ResolveWorkspace: member of workspace?}
     W -- no --> X3[403]
-    W -- yes --> T{Route group matches account_type?}
+    W -- yes --> T{Route group matches staff/owner/client profile and role?}
     T -- no --> X4[403 or redirect to correct area]
     T -- yes --> P{Spatie permission for the action?}
     P -- no --> X5[403 and log]
@@ -128,7 +130,7 @@ Permission strings follow the kit's `verb noun` style (e.g. `manage branches`), 
 | AU-03 | Staff roles must complete MFA enrolment before reaching any staff route; a middleware redirects until enrolled (Phase 2) |
 | AU-04 | Owners/clients: optional MFA; **re-authentication step before signing a lease** (password or MFA challenge) |
 | AU-05 | Banned or suspended accounts denied at login `[EXISTING]` |
-| AU-06 | Generic public registration cannot select a staff account type; type derives from the form used |
+| AU-06 | Generic public registration cannot create staff membership or a staff role; staff are provisioned by Admin |
 | AU-07 | Session timeout and password policy follow kit defaults; review rate limiting on login and OTP |
 
 ## 6. Sensitive data classification (SEC-04 data isolation rules)
@@ -167,10 +169,25 @@ Permission strings follow the kit's `verb noun` style (e.g. `manage branches`), 
 | SR-15 | Signature: identity re-check, hash match, audit trail (IP, UA, time, consent version) | ADR-010 | Service tests |
 | SR-16 | Broadcast channels for new resources authorise by policy, never by membership alone | R-03 | Channel auth test |
 | SR-17 | Chat: external users cannot start arbitrary conversations; only mediated contexts | Baseline finding 1 | Chat test |
-| SR-18 | Staff pickers and member lists filter `account_type = staff` | Baseline finding 1 | Branch staff + member list tests |
+| SR-18 | Staff pickers and member lists include only workspace members with staff roles; external profiles are excluded | Baseline finding 1 | Branch staff + member list tests |
 | SR-19 | Backups encrypted at rest and restore tested | NFR-A01 | Runbook |
 
-## 8. Unresolved authorization decisions
+## 8. Required abuse-case scenarios
+
+| Scenario | Threat/misuse | Expected behaviour | Enforcement layer | Test |
+|---|---|---|---|---|
+| Malé staff requests a Hulhumalé-only record | Cross-branch read or update | Return 404 where existence would leak, otherwise 403; never return branch B fields | Workspace middleware; BranchAccess; model policy; visibleTo query | `malé_staff_cannot_read_hulhumale_property` and equivalent update test |
+| User requests another Workspace property ID | Cross-tenant object access | Workspace scope and route guard deny/404; no row loaded | ResolveWorkspace/BindDefaultWorkspace; BelongsToWorkspace; policy | Cross-workspace Pest dataset |
+| Owner requests another Owner's property | Broken object ownership | 404/403; no owner ID, phone or earnings in response | OwnerProfile ownership policy; resource whitelist | Owner IDOR feature test |
+| Client requests another Client's application | Cross-client data exposure | 404/403; only own application payload | ClientProfile ownership policy; branch staff policy for staff | Client IDOR feature test |
+| User tries to alter a signed lease | Content-integrity and consent bypass | 422/403; immutable version and signatures remain unchanged | LeasePolicy; LeaseLifecycle allowed transitions; DB RESTRICT | Signed-lease mutation test and version snapshot test |
+| Staff tries to modify historical payment records | Silent financial alteration | Reject update/delete; provide reversal workflow | PaymentRecorder; append-only app policy; DB privileges/restrict FK | Payment immutability/reversal tests |
+| Branch manager manages a branch they do not belong to | Escalated branch authority | Deny regardless of role; branch list limited to `branch_user` and `manager_id` | Workspace membership; BranchAccess; BranchPolicy | Cross-branch manager test |
+| User requests a private file direct URL | Storage IDOR | 404/403; signed link or entity policy required | FileItemPolicy; OwnerResolver; storage route middleware | Private-file direct URL tests |
+
+All denied requests should produce an activity-log record where sensitive or mutating access is involved. Tests must avoid relying only on hidden UI elements.
+
+## 9. Unresolved authorization decisions
 
 | ID | Decision | Default used above |
 |---|---|---|

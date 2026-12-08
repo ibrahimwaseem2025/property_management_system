@@ -1,6 +1,6 @@
 # Existing Baseline (Starter Kit + Phase 1)
 
-Purpose: single consolidated statement of what exists. Source: the five baseline docs plus `AUDIT-REPORT.md`. **Not verified against source code by the author of this package.**
+Purpose: source-verified statement of what exists in the current repository.
 
 ## 1. Verified-by-documents stack
 
@@ -19,14 +19,14 @@ Authentication & verification · ban enforcement · 2FA · OAuth entry · worksp
 
 ## 3. Phase 1 `[PHASE-1]` — Branch module
 
-`branches` (workspace FK cascade, name, slug immutable, address, `is_active`, `manager_id` SET NULL) and `branch_user` pivot (composite PK, cascades); `Branch` model with `BelongsToWorkspace` and activity log; `BranchController` (11 actions); permission `manage branches` (Admin, Editor); module `branch`; Vue pages Index/Show; seeder for Malé, Hulhumalé, Villingili; 22 Pest tests passing. Commit `6322685` on local `dev`, **unpushed**. Recovery artifacts: patch + bundle.
+`branches` (workspace FK cascade, name, slug immutable, address, `is_active`, `manager_id` SET NULL) and `branch_user` pivot (composite PK, cascades); `Branch` model with `BelongsToWorkspace` and activity log; `BranchController`; permission `manage branches` (Admin, Editor); module `branch`; Vue pages Index/Show; seeder for Malé, Hulhumalé, Villingili. The controller attaches a manager to the branch staff pivot and guards cross-workspace operations.
 
 Phase 1 limitations (from the audit) that this design addresses:
 
 | Limitation | Addressed by |
 |---|---|
-| Manager is data only; any Admin/Editor manages any branch | ADR-005, `security/authorization.md` |
-| No explicit multi-branch test; no broadcast assertion | Phase 2 acceptance criteria |
+| Manager authority is not implemented; Admin/Editor permission checks are broad | ADR-005, `security/authorization.md` |
+| Branch-specific authorization and an explicit multi-branch test suite are not implemented | Target branch-authorisation work |
 | Slug race → 500 | Phase 2 housekeeping (catch `QueryException`) |
 | `update()` cannot change `is_active` | Confirm intent (documented as intentional) |
 
@@ -45,8 +45,12 @@ Properties, owners, clients, applications, viewings, feedback, leases, signature
 
 ## 6. Findings that matter for the target design
 
-1. **External users would see staff-oriented features.** The kit authorises chat and member lists by *shared workspace membership*; the Phase 1 staff picker validates against `workspace_user`. Once owners/clients become workspace members they would appear in member lists, chat pickers, dashboard member counts, and could be assigned as branch staff. Phase 2 must add `account_type` filtering to every such place (ADR-003, BR-06).
+1. **External users must not enter staff-oriented features.** The kit uses `workspace_user` for shared membership. Owner/client identities must not be added to that staff membership by default or they could appear in member lists, chat pickers, dashboard counts and branch staff assignments. Target design must separate profile ownership from staff membership (ADR-003, BR-06).
 2. **`Gate::before` super-admin bypass** makes `is_super_admin` ignore every future policy. Reserve it for the platform operator/developer; do not use it for the company's System Administrator (ADR-004).
 3. **Equipment** is a demo, not a property model (all baseline docs agree). Disable or remove (UD-18).
 4. **Controller-level authorization** is the kit's convention. New modules will use policies (ADR-016).
 5. **Locales** en/no exist; no Dhivehi.
+
+## 6. Not implemented or only proposed
+
+The repository has no `account_type` column, OwnerProfile/ClientProfile models, property records, rental applications, viewings, lease versions, charges, payments or payouts. Starter-kit tables must not be treated as evidence that the property-management domain exists.

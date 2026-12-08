@@ -1,11 +1,11 @@
 # HOUSING_4_RAAJJE — Documentation Index
 
 Design package for the HOUSING_4_RAAJJE property management system (Laravel starter kit + Phase 1 Branch module).
-Last updated: 2026-12-07 · Package version: 0.1 (design baseline, awaiting owner review)
+Last updated: 2026-12-08 · Package version: 0.2 (source-corrected design baseline)
 
 ## 0. Read this first
 
-1. **This package is a design proposal.** Only items tagged `[EXISTING]` or `[PHASE-1]` are claimed to exist, and that claim comes from the supplied audit documents, not from direct inspection of the source code. Verify before relying on it.
+1. **This package distinguishes evidence from proposal.** `[EXISTING]` and `[PHASE-1]` claims were checked against the Laravel source, migrations and tests. `[TARGET]` items are proposed. `PENDING CONFIRMATION` means a business decision is unresolved.
 2. **AI-use notice.** The assignment (§5) restricts AI-generated implementation and warns that technical documentation can also lose marks. This package is a *working draft to study, challenge and rewrite in your own words*. You must be able to explain every diagram, rule and table. See `development/compliance-and-templates.md`.
 3. **Prototype gate.** The assignment requires an approved interface prototype *before* development and ≥80% UI consistency in final screenshots. Nothing here satisfies that. See `ui-ux/ui-design.md` §6.
 
@@ -13,8 +13,8 @@ Last updated: 2026-12-07 · Package version: 0.1 (design baseline, awaiting owne
 
 | Tag | Meaning |
 |---|---|
-| `[EXISTING]` | Starter-kit capability reported by the baseline documents |
-| `[PHASE-1]` | Branch module delivered in commit `6322685` (reported by `AUDIT-REPORT.md`; **not yet pushed**) |
+| `[EXISTING]` | Verified starter-kit capability in the current source |
+| `[PHASE-1]` | Verified Branch implementation in migrations, model, routes and tests |
 | `[TARGET]` | Proposed design for future phases. Not implemented |
 | `[UNRESOLVED]` | Needs a decision. Always has a `UD-nn` entry in `requirements/business-rules.md` §3 |
 
@@ -46,7 +46,8 @@ Last updated: 2026-12-07 · Package version: 0.1 (design baseline, awaiting owne
 | Decision | Proposal | ADR |
 |---|---|---|
 | Workspace vs branch | One workspace = the company. Branch = row inside it (`branches`) | ADR-001 (accepted) |
-| Owners/clients | `users` rows with `account_type`, profile tables, separate `/portal` route group | ADR-003 |
+| Owners/clients | Profile-based external identities; external users are not staff membership or branch assignments | ADR-003 |
+| Workspace mode | Keep `WORKSPACES_ENABLED=true`; operate one Workspace initially | ADR-002 |
 | Branch manager authority | `branches.manager_id` stays the single source of truth; enforced by policies + query scopes | ADR-005 |
 | Property status | Two independent fields: `verification_status` and `availability_status` | ADR-006 |
 | Money | Append-only `payments` against `lease_charges`; no payment gateway in scope | ADR-009 |

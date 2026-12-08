@@ -57,7 +57,7 @@ flowchart TB
     end
 
     subgraph App_tier["Laravel application"]
-        MW["Middleware pipeline<br/>auth - verified - MFA - ResolveWorkspace - account type - module"]
+        MW["Middleware pipeline<br/>auth - verified - MFA - ResolveWorkspace - profile/role gate - module"]
         Ctl["Controllers"]
         Pol["Policies and permission checks"]
         Svc["Domain services - lifecycle rules"]
@@ -134,7 +134,7 @@ flowchart TD
     Prop --> View[Viewings]
     Par --> App[Applications]
     Prop --> App
-    View --> App
+    App --> View
     App --> Lease[Leases and signatures]
     Lease --> Fin[Finance]
     Lease --> Maint[Maintenance]
@@ -153,7 +153,7 @@ flowchart TD
     Notif -.-> Maint
 ```
 
-**Reading it:** solid arrows = hard data dependency (FK or rule); dashed = reuse of an existing kit service. This drives the phase order in `development/phase-plan.md`.
+**Reading it:** solid arrows = hard data dependency (FK or rule); dashed = reuse of an existing kit service. `RentalApplication` may be linked to a viewing, but an approved workflow or viewing schedule must not turn a viewing into the application parent: both point to the exact property and application linkage is optional for a viewing. This drives the phase order in `development/phase-plan.md`.
 
 ## 6. SYS-05 Deployment (inferred)
 
@@ -190,7 +190,7 @@ flowchart TD
     D --> B3
     D --> P[Properties - branch derived from district]
     P --> Ch["Branch-owned children<br/>applications, viewings, leases, payments, maintenance<br/>carry branch_id"]
-    O[Owners and clients] -.->|registering branch + visibility via activity| B1
+    O[Owners and clients] -.->|profile/relationship; not staff branch membership| B1
 ```
 
 **Isolation strategy (summary; full in `database/physical-schema.md` §6):**
@@ -221,7 +221,7 @@ Each block: **Purpose · Actors · Depends on · Data owned · Key rules · Auth
 
 ### 8.2 Authentication & account management
 - **Purpose:** identity for six actors. **Depends on:** Fortify `[EXISTING]`.
-- **Data:** `users` (+`account_type`), 2FA columns `[EXISTING]`.
+- **Data:** `users`, 2FA columns `[EXISTING]`, target OwnerProfile/ClientProfile records. A global `users.account_type` is not approved: it would be ambiguous across workspaces and is redundant when staff roles, workspace membership and external profiles are separated.
 - **Rules:** BR-10..13. **Backend:** separate owner/client registration actions; staff creation by Admin only; `EnsureMfa` middleware for staff; disable generic self-registration for staff. **Frontend:** three entry points (staff login, owner register, client register) with distinct copy; MFA enrolment page.
 
 ### 8.3 Staff management
@@ -248,7 +248,7 @@ Each block: **Purpose · Actors · Depends on · Data owned · Key rules · Auth
 - **Data:** `viewings`, `viewing_feedback`, `viewing_feedback_reasons`, `feedback_reasons`. **Rules:** BR-40..46. **Authz:** receptionist/specialist schedule; escort completes; owner reads aggregates only. **Backend:** `ViewingLifecycle`, `OwnerInsightsQuery` (aggregates, anonymised). **Frontend:** calendar/list, completion form, owner charts.
 
 ### 8.9 Leases & contracts
-- **Data:** `leases`. **Rules:** BR-50..60. **Backend:** `LeaseLifecycle` (draft → approval → signatures → active), `LeaseTimeline` (end date, renewals), contract generator (PDF into `file_items` + SHA-256). **Frontend:** lease builder, approval screen, contract preview, ledger shortcut on property.
+- **Data:** `leases`, `lease_versions`, `lease_signatures`. **Rules:** BR-50..60. **Backend:** `LeaseLifecycle` (draft → approval → signatures → active), immutable `LeaseVersion` snapshots, `LeaseTimeline` (renewals), contract generator (PDF into `file_items` + SHA-256). **Frontend:** lease builder, approval screen, contract preview, ledger shortcut on property.
 
 ### 8.10 Digital signatures
 - **Data:** `lease_signatures`. **Rules:** BR-55, BR-56, ADR-010. **Backend:** `SignatureService` (verify actor = party, capture hash/IP/UA/consent version, void on version change). **Frontend:** read-and-consent screen, typed or drawn signature, status tracker.

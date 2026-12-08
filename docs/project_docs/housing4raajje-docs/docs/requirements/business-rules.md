@@ -21,12 +21,12 @@ Rules are written so they can be turned into tests. "Own branch" means a branch 
 | ID | Rule | Basis | St |
 |---|---|---|---|
 | BR-10 | Staff accounts are created only by Admin; public registration endpoints create only `owner` or `client` accounts | AR-01 | P |
-| BR-11 | `account_type` (staff / owner / client) is set at creation and never changed | ADR-003 | P |
+| BR-11 | Staff/owner/client classification must not rely on a global mutable `users.account_type`. Use workspace membership and team-scoped roles for staff, and workspace-scoped OwnerProfile/ClientProfile records for external users | ADR-003 | P |
 | BR-12 | Email verification required before any portal/app access; banned users cannot log in | Kit | E |
 | BR-13 | MFA required for all staff accounts; optional for owners/clients | AR-05 | P |
 | BR-14 | An owner cannot submit a property until the phone number is verified | AR-08 | P |
 | BR-15 | `sex` and `date_of_birth` are collected for the profile only. They must never be used in search ranking, matchmaking, application decisions or reports shown to decision makers | Tenancy anti-discrimination (R-07, bill-stage source) | P |
-| BR-16 | National ID/passport number is unique per workspace across owner and client profiles | Data integrity | P |
+| BR-16 | National ID/passport uniqueness is enforced across owner_profiles and client_profiles through a workspace-scoped shared identity registry, with normalised document type and blind hash | Data integrity | P |
 | BR-17 | A client is matchable only with status `active`, a verified phone and a `max_rent` | AR-19 | P |
 | BR-18 | Every owner/client has a registering `branch_id`; visibility rule: staff see a profile if it belongs to their branches **or** it has an application/viewing/lease/property in their branches | Cross-branch reality | P |
 
@@ -73,7 +73,7 @@ Rules are written so they can be turned into tests. "Own branch" means a branch 
 | BR-52 | Lease approval by the Branch Manager of the property's branch (or Admin); specialist cannot self-approve | FR-26 | U (UD-06) |
 | BR-53 | `end_date = start_date + term_months − 1 day`; term bounds are settings (proposed 1–120 months) | AR-24 | P |
 | BR-54 | At most one lease per property in `awaiting_signatures` or `active` (partial unique index) | NFR-D02 | P |
-| BR-55 | Terms are frozen when the lease reaches `awaiting_signatures`. Any edit bumps `version`, voids existing signatures and returns the lease to `draft` | Integrity of consent | P |
+| BR-55 | Terms are frozen when the lease reaches `awaiting_signatures`. Any edit creates a new immutable `lease_versions` row, voids existing signatures and returns the lease to `draft` | Integrity of consent | P |
 | BR-56 | Lease becomes `active` only when both owner and client have a `signed` signature for the current version | AR-23 | P |
 | BR-57 | Activation, in one transaction: set property `rented`, generate charges, mark remaining applications `not_selected`, notify | AR-09,10 | P |
 | BR-58 | Early termination needs Branch Manager approval and a reason; frees the property | Governance | P |
@@ -145,3 +145,20 @@ Rules are written so they can be turned into tests. "Own branch" means a branch 
 | UD-17 | Anonymity threshold on owner charts | none / N | N = 3 (setting) | Dashboard logic | N |
 | UD-18 | Keep starter "Equipment" demo modules? | keep / hide / remove | Disable in module registry, remove before final submission | Cleaner screenshots & marking | **Y** |
 | UD-19 | Is the prototype approved? Does it show these roles/screens? | — | **Unknown. Confirm.** | May require screen changes | **Y** |
+
+## 4. PENDING CONFIRMATION register
+
+The following were named in the assignment review but cannot safely be encoded as constraints or workflows until confirmed.
+
+| ID | Decision required | Current conservative handling | Implementation impact |
+|---|---|---|---|
+| PC-01 | Minimum registration age and whether 18+ is mandatory | Do not enforce a hard 18+ database rule | Registration validation and profile workflow remain reviewable; no assumed DOB constraint |
+| PC-02 | Whether registration branch is selected by the user or assigned by staff | Preserve a nullable/proposed registering branch until the process is approved | Owner/client registration and profile placement remain non-blocking |
+| PC-03 | Whether listing view counts mean online views or completed in-person viewings | Count only completed in-person viewings for BR-43; do not report online view counters | Property dashboard metrics remain attributable and not inflated |
+| PC-04 | How advance rent is allocated to rental periods | Store the amount on the exact lease version; do not create a period allocation rule yet | Finance migrations and charge generation remain blocked for advance allocation |
+| PC-05 | Whether the proposed 10% management fee is approved | No 10% default is hard-coded | Management fee remains nullable at the lease-version level or settings remain unset |
+| PC-06 | Whether payroll/staff salary management is in scope | Exclude payroll and salary records | Role separation only; no payroll entity |
+| PC-07 | What property details owners/clients see before verification or approval | Show only approved/available search data; withhold exact address and owner phone pending UD-16/BR-31 | Resource and policy field tests; no assumed public listing fields |
+| PC-08 | How availability changes during applications, reservations and active leases | Keep verification and availability independent; only lease activation system-sets rented | No automatic status transition is embedded until approval |
+
+Each PENDING CONFIRMATION item must remain visible in the requirements and prototype until it is decided. Marking it resolved requires the approving authority, the chosen value and a source note.

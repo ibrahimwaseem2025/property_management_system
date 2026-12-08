@@ -41,12 +41,12 @@ Common to all phases: tests listed are *in addition to* the Phase 1 test style; 
 
 ### Phase 2 — Foundation (accounts, roles, branch authorization)
 - **Required existing:** Branches `[PHASE-1]`, Fortify, Spatie teams, workspace middleware.
-- **New entities:** `users.account_type`, `branches.code`, `districts`; seeded roles/permissions; app-settings keys.
-- **Backend:** recover/push Phase 1 commit first; `BranchAccess`; `BranchPolicy`; role/permission seeder per SEC-01; staff provisioning service (UC-01); `EnsureAccountType`, `EnsureMfa` middleware; separate owner/client registration endpoints stubs; filter staff pickers/member lists/chat pickers by `account_type`; slug-race fix; branch delete blocked by districts; notification skeleton; disable Equipment module.
+- **New entities:** OwnerProfile/ClientProfile, `branches.code` only if approved, `districts`; seeded roles/permissions; app-settings keys. No global `users.account_type` migration.
+- **Backend:** `BranchAccess`; `BranchPolicy`; role/permission seeder per SEC-01; staff provisioning service (UC-01); profile/role route middleware; separate owner/client registration endpoints; filter staff pickers/member lists/chat pickers by workspace membership and staff roles; branch delete blocked by districts; notification skeleton; disable Equipment module.
 - **Frontend:** staff create wizard, branches "my branches" filter, district admin page, MFA enrolment prompt.
 - **Authorization:** SEC-01 rows for branches, staff, master data.
 - **Edge cases:** user with both manager and staff role in multiple branches; manager removed; super-admin bypass; existing users backfilled `staff`.
-- **Tests:** matrix dataset test; branch A vs B isolation; external user cannot appear in branch staff picker or member list; MFA redirect; account_type immutability; role seeder idempotent; broadcast assertion for branches (audit gap).
+- **Tests:** matrix dataset test; branch A vs B isolation; external user cannot appear in branch staff picker or member list; MFA redirect; role seeder idempotent; workspace resolution tests.
 - **Acceptance:** AC-2.1 Admin provisions staff with multiple branches. AC-2.2 Specialist of Branch 1 cannot see or edit Branch 2 data in the Branch module. AC-2.3 Manager edits only own branch. AC-2.4 Staff cannot reach app without MFA. AC-2.5 All tests green. 
 - **Blocked by UD:** UD-01, UD-02 (needs approval).
 - **Diagrams/specs:** SYS-06, SEC-01..04, WF-11, ADR-003/004/005.
@@ -58,7 +58,7 @@ Common to all phases: tests listed are *in addition to* the Phase 1 test style; 
 - **Backend:** registration actions (UC-03/04), encrypted casts + hash, phone verification (provider TBD; manual staff verification fallback), staff verification queue, profile policies with field-level masking, directory scopes (BR-18), receptionist contact-only edit.
 - **Frontend:** `/register/owner`, `/register/client`, portal shell + profile page, staff directories, queue.
 - **Edge cases:** duplicate ID; under-18; same user registering twice; staff-assisted registration; sensitive field masking in exports/logs (activity log must not store plaintext IDs).
-- **Tests:** SR-07/08; registration creates correct `account_type`; owner cannot access staff routes; receptionist cannot read ID/bank; activity log excludes sensitive values.
+- **Tests:** SR-07/08; registration creates the correct profile; owner cannot access staff routes; receptionist cannot read ID/bank; activity log excludes sensitive values.
 - **Acceptance:** AC-3.1 Owner and client self-register on distinct forms. AC-3.2 Identity numbers encrypted in DB and masked in UI. AC-3.3 Staff of Branch X cannot open a client unrelated to X.
 - **UD:** UD-04, UD-14.
 
@@ -94,7 +94,7 @@ Common to all phases: tests listed are *in addition to* the Phase 1 test style; 
 
 ### Phase 7 — Leases and signatures
 - **Depends:** P5, P6.
-- **Entities:** `leases`, `lease_signatures`; `Lease` as `FileOwner`.
+- **Entities:** `leases`, `lease_versions`, `lease_signatures`; `LeaseVersion` contract documents use `file_items`.
 - **Backend:** `LeaseLifecycle`, `LeaseTimeline`, contract generator (PDF + SHA-256), `SignatureService`, partial unique live lease, activation transaction (BR-57), renewal scan command, termination flow.
 - **Frontend:** S-21..S-23.
 - **Edge cases:** terms edited after freeze; one party signs old version; both sign simultaneously (race); application withdrawn mid-flow; owner changed on property; leap-year end date; clock/timezone (store UTC, display Indian/Maldives time).

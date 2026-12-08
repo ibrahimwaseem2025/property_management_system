@@ -173,3 +173,13 @@ flowchart LR
 | Interface prototype approved before development (assignment §6) | **Unknown. Not evidenced anywhere in the supplied files** | Confirm. If absent, build Figma frames for every screen marked P above and get approval before Phase 3 coding |
 | Final screenshots ≥80% consistent with prototype | Not started | Plan in `development/compliance-and-templates.md` §4 |
 | Prototype covers owner, client, staff, manager, admin, receptionist flows | Unknown | Check against UI-03/UI-04 |
+
+## 7. Prototype content gates
+
+The prototype must not show owner phone numbers or exact property addresses to a client before a viewing/application approval state is confirmed. BR-31 and PC-07 remain unresolved and therefore take precedence over a screen mock.
+
+MFA wording must be consistent: staff MFA is mandatory in the target design; owner/client MFA is optional, but re-authentication is required immediately before signing. Do not label MFA as universally mandatory unless the assignment decision changes.
+
+No prototype charge, label or sample may show 10% as an approved management fee. Use a placeholder such as `Fee rate: PENDING CONFIRMATION` until UD-03/PC-05 is resolved.
+
+Approval status for the prototype is not evidenced. The prototype is not approved until its owner, staff, client/owner routes and key screens are reviewed and recorded as approved. The final implementation must retain screenshot-matching evidence for every approved key screen.
