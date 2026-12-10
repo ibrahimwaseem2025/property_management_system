@@ -272,6 +272,16 @@ function getToken(): string {
 
     <AppLayout>
         <section :style="{ maxWidth: '780px', margin: '0 auto', padding: '32px 16px', display: 'flex', flexDirection: 'column', gap: '20px' }">
+            <!-- Mandatory-MFA hold (Phase 2): administrative roles must finish
+                 TOTP setup before the rest of the app opens up. -->
+            <div
+                v-if="page.props.mfa_required"
+                role="alert"
+                :style="{ background: 'var(--panel2)', border: '1px solid var(--warning, #f5a524)', borderRadius: '6px', padding: '10px 14px', fontSize: '12.5px', color: 'var(--fg)', display: 'flex', alignItems: 'center', gap: '8px' }"
+            >
+                <Icon name="alert" :size="14" :style="{ color: 'var(--warning, #f5a524)' }" />
+                {{ t('profile.two_factor_required_banner') }}
+            </div>
             <header>
                 <h1 :style="{ margin: 0, fontSize: '20px', fontWeight: 600, letterSpacing: '-0.01em', color: 'var(--fg)' }">
                     {{ t('profile.title') }}

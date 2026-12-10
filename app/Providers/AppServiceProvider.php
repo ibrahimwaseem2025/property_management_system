@@ -14,6 +14,8 @@ use App\Domains\Files\Models\FileItem;
 use App\Domains\Files\Models\FileShare;
 use App\Domains\Modules\Services\ModuleRegistry;
 use App\Domains\Operations\Models\Activity;
+use App\Domains\Profiles\Models\ClientProfile;
+use App\Domains\Profiles\Models\OwnerProfile;
 use App\Domains\Users\Models\PersonalAccessToken;
 use App\Domains\Users\Models\User;
 use App\Domains\Workspaces\Models\Workspace;
@@ -97,6 +99,11 @@ class AppServiceProvider extends ServiceProvider
             // reasons as equipment_category: activity-log subjects + module
             // record counts. Owns no files.
             'branch' => Branch::class,
+            // Phase 2 profiles — aliased so activity-log subjects (log names
+            // `owner_profile` / `client_profile`) and /admin/modules record
+            // counts resolve via the morph map. Owns no files.
+            'owner_profile' => OwnerProfile::class,
+            'client_profile' => ClientProfile::class,
         ]);
 
         // Generate absolute URLs from APP_URL rather than the request Host

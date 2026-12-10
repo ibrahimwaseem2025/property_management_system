@@ -20,7 +20,11 @@ it('renders roles index with permission and user counts', function () {
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->component('Admin/Roles/Index')
-            ->has('roles', 3)
+            // Phase 2 (Housing_4_Raajje) extends the seeded role templates
+            // from 3 to 8: + Branch Manager, Staff, Receptionist, Owner,
+            // Client (see docs/roles-and-profiles.md). The user-count check
+            // below still asserts the same behavior as before.
+            ->has('roles', 8)
             ->where('roles', fn ($roles) => collect($roles)->contains(fn ($r) => $r['name'] === 'User' && $r['users_count'] === 3))
         );
 });

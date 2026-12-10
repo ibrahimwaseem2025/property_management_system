@@ -22,7 +22,9 @@ it('lets a workspace-Admin view the members index for their workspace', function
         ->assertInertia(fn ($page) => $page
             ->component('Workspace/Members/Index')
             ->has('members')
-            ->where('assignable_roles', ['Admin', 'Editor', 'User'])
+            // Phase 2 (Housing_4_Raajje) extends the assignable role set
+            // (docs/roles-and-profiles.md); the three kit roles stay first.
+            ->where('assignable_roles', ['Admin', 'Editor', 'User', 'Branch Manager', 'Staff', 'Receptionist', 'Owner', 'Client'])
         );
 });
 

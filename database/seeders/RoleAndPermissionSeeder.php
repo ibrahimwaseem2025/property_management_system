@@ -65,6 +65,16 @@ class RoleAndPermissionSeeder extends Seeder
             // Editors — viewing branches needs no permission, every member of
             // the workspace can see the org structure.
             'manage branches',
+            // Owner/Client profiles (Phase 2). Viewing needs an explicit
+            // permission — a person's contact details are PII, unlike the
+            // org-structure branch list. Sensitive owner data (ID document +
+            // payout details) is gated separately so a manager role can be
+            // trusted with profiles but not with bank numbers.
+            'view owner profiles',
+            'manage owner profiles',
+            'view owner sensitive data',
+            'view client profiles',
+            'manage client profiles',
         ];
 
         foreach ($workspacePermissions as $permission) {
@@ -111,6 +121,72 @@ class RoleAndPermissionSeeder extends Seeder
             // Editors+ handle folder organisation.
             'view company files',
             'share files to company',
+        ]);
+
+        // ── Housing_4_Raajje organisational roles (Phase 2) ────────────────
+        // Branch Manager: runs a branch — full profile administration on
+        // owners and clients, including the sensitive ID/payout payload.
+        // Platform administration (users, settings) stays out of reach.
+        $branchManagerRole = Role::firstOrCreate(['name' => 'Branch Manager']);
+        $branchManagerRole->syncPermissions([
+            'view dashboard',
+            'manage profile',
+            'upload files',
+            'create folders',
+            'rename files',
+            'delete files',
+            'share files',
+            'view company files',
+            'manage branches',
+            'view owner profiles',
+            'manage owner profiles',
+            'view owner sensitive data',
+            'view client profiles',
+            'manage client profiles',
+        ]);
+
+        // Staff / Property Specialist: works with tenants and owners day to
+        // day — manages clients, sees owner contact info, but never the
+        // sensitive owner payload (ID document, payout details).
+        $staffRole = Role::firstOrCreate(['name' => 'Staff']);
+        $staffRole->syncPermissions([
+            'view dashboard',
+            'manage profile',
+            'upload files',
+            'create folders',
+            'rename files',
+            'delete files',
+            'share files',
+            'view company files',
+            'view owner profiles',
+            'view client profiles',
+            'manage client profiles',
+        ]);
+
+        // Receptionist: front desk — client intake and lookups. No owner
+        // administration, no sensitive data.
+        $receptionistRole = Role::firstOrCreate(['name' => 'Receptionist']);
+        $receptionistRole->syncPermissions([
+            'view dashboard',
+            'manage profile',
+            'view owner profiles',
+            'view client profiles',
+            'manage client profiles',
+        ]);
+
+        // External audiences — self-service only. They see their own
+        // dashboard and manage their own account + profile; every
+        // workspace-management permission stays out of reach.
+        $ownerRole = Role::firstOrCreate(['name' => 'Owner']);
+        $ownerRole->syncPermissions([
+            'view dashboard',
+            'manage profile',
+        ]);
+
+        $clientRole = Role::firstOrCreate(['name' => 'Client']);
+        $clientRole->syncPermissions([
+            'view dashboard',
+            'manage profile',
         ]);
     }
 }

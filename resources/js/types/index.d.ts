@@ -86,6 +86,9 @@ export interface ModuleFeatures {
 
 export interface PageProps extends InertiaPageProps {
     request_id?: string;
+    // Mandatory-MFA banner (Phase 2): the signed-in administrative identity
+    // still needs to confirm their TOTP setup.
+    mfa_required?: boolean;
     auth: {
         user?: User;
         can?: {

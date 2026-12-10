@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Domains\Access\Http\Middleware\EnsureTwoFactorConfirmed;
 use App\Domains\Files\Support\UploadLimits;
 use App\Domains\Modules\Services\ModuleRegistry;
 use App\Domains\Settings\Models\AppSetting;
@@ -105,6 +106,14 @@ class HandleInertiaRequests extends Middleware
                 // Plain-text Sanctum token; surfaced exactly once after creation.
                 'new_token' => fn () => $request->session()->get('new_token'),
             ],
+            // Mandatory-MFA banner state (Phase 2): true when the signed-in
+            // identity falls under the administrative MFA policy, the setting
+            // is on, and their TOTP setup is not confirmed yet — the Profile
+            // page shows a prominent "set up 2FA to continue" notice.
+            'mfa_required' => fn () => $request->user() !== null
+                && $request->user()->two_factor_confirmed_at === null
+                && app(EnsureTwoFactorConfirmed::class)
+                    ->isMfaRequiredFor($request->user()),
             'app_settings' => fn () => $this->appSettings(),
             'workspaces' => [
                 'enabled' => (bool) config('workspaces.enabled'),

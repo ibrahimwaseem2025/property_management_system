@@ -12,6 +12,8 @@ use App\Domains\Files\Http\Controllers\FileItemController;
 use App\Domains\Files\Http\Controllers\FileShareController;
 use App\Domains\Files\Http\Controllers\FileTrashController;
 use App\Domains\Notifications\Http\Controllers\NotificationController;
+use App\Domains\Profiles\Http\Controllers\ClientProfileController;
+use App\Domains\Profiles\Http\Controllers\OwnerProfileController;
 use App\Domains\Users\Http\Controllers\AvatarController;
 use App\Domains\Workspaces\Http\Controllers\DashboardController;
 use App\Domains\Workspaces\Http\Controllers\WorkspaceInvitationController;
@@ -221,6 +223,33 @@ Route::middleware('module:branch')->group(function (): void {
     Route::post('/branches/{branch}/staff', [BranchController::class, 'assignStaff'])->whereNumber('branch')->name('branches.staff.store');
     Route::delete('/branches/{branch}/staff/{user}', [BranchController::class, 'removeStaff'])->whereNumber('user')->name('branches.staff.destroy');
     Route::patch('/branches/{branch}/manager', [BranchController::class, 'setManager'])->whereNumber('branch')->name('branches.manager.update');
+});
+
+// Owner Profiles (Phase 2) — the Property Owner identity records. Viewing
+// needs `view owner profiles`; creating/editing needs `manage owner profiles`
+// or self-ownership; the sensitive ID/payout payload never leaves the
+// backend without `view owner sensitive data`. Route-model binding resolves
+// under the active workspace; the controller additionally asserts the
+// profile's user is a member of this workspace (404 otherwise).
+Route::middleware('module:owner_profile')->group(function (): void {
+    Route::get('/owners', [OwnerProfileController::class, 'index'])->name('owners.index');
+    Route::post('/owners', [OwnerProfileController::class, 'store'])->name('owners.store');
+    Route::get('/owners/{ownerProfile}', [OwnerProfileController::class, 'show'])
+        ->whereNumber('ownerProfile')->name('owners.show');
+    Route::put('/owners/{ownerProfile}', [OwnerProfileController::class, 'update'])
+        ->whereNumber('ownerProfile')->name('owners.update');
+});
+
+// Client Profiles (Phase 2) — the Client / Tenant rental records. Same shape
+// as owners; `manage client profiles` is the front-desk intake permission
+// (Receptionist + Staff hold it).
+Route::middleware('module:client_profile')->group(function (): void {
+    Route::get('/clients', [ClientProfileController::class, 'index'])->name('clients.index');
+    Route::post('/clients', [ClientProfileController::class, 'store'])->name('clients.store');
+    Route::get('/clients/{clientProfile}', [ClientProfileController::class, 'show'])
+        ->whereNumber('clientProfile')->name('clients.show');
+    Route::put('/clients/{clientProfile}', [ClientProfileController::class, 'update'])
+        ->whereNumber('clientProfile')->name('clients.update');
 });
 
 // Workspace-Admin — manage the members of the active workspace. `role:Admin`
