@@ -3,6 +3,8 @@
 namespace App\Domains\Auth\Actions;
 
 use App\Domains\Notifications\Notifications\WelcomeNotification;
+use App\Domains\Profiles\Models\ClientProfile;
+use App\Domains\Profiles\Models\OwnerProfile;
 use App\Domains\Settings\Models\AppSetting;
 use App\Domains\Users\Models\User;
 use App\Domains\Workspaces\Models\Workspace;
@@ -26,11 +28,16 @@ class CreateNewUser implements CreatesNewUsers
      */
     public function create(array $input): User
     {
+        // Phase 2: external audiences self-register as owner or client.
+        // Staff roles are deliberately NOT selectable here — staff accounts
+        // are administrator-provisioned (attachWorkspace / members page),
+        // so self-registration can never mint an internal role.
         Validator::make($input, [
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class)],
             'password' => $this->passwordRules(),
+            'account_type' => ['nullable', 'string', Rule::in(['owner', 'client'])],
         ])->validate();
 
         $user = User::create([
@@ -39,6 +46,14 @@ class CreateNewUser implements CreatesNewUsers
             'email' => $input['email'],
             'password' => $input['password'],
         ]);
+
+        // The chosen account type maps to its workspace role; without one we
+        // keep the platform-configured default (legacy behaviour, unchanged).
+        $roleOverride = match ($input['account_type'] ?? null) {
+            'owner' => 'Owner',
+            'client' => 'Client',
+            default => null,
+        };
 
         $settings = AppSetting::current();
 
@@ -68,7 +83,16 @@ class CreateNewUser implements CreatesNewUsers
         // they name and create their own space. join_default auto-joins the
         // shared default workspace below.
         if (! (config('workspaces.enabled') && config('workspaces.registration_mode') === 'create_own')) {
-            $this->attachToDefaultWorkspace($user, $settings->default_role ?? 'User');
+            $this->attachToDefaultWorkspace($user, $roleOverride ?? $settings->default_role ?? 'User');
+        }
+
+        // An owner / client gets their (empty) profile row immediately so the
+        // profile page renders from first login; they fill it in themselves.
+        // firstOrCreate keeps this idempotent for any retry path.
+        if ($roleOverride === 'Owner') {
+            OwnerProfile::firstOrCreate(['user_id' => $user->id]);
+        } elseif ($roleOverride === 'Client') {
+            ClientProfile::firstOrCreate(['user_id' => $user->id]);
         }
 
         return $user;

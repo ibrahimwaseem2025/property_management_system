@@ -9,6 +9,8 @@ use App\Domains\Files\Models\Concerns\HasFiles;
 use App\Domains\Files\Models\FileItem;
 use App\Domains\Notifications\Notifications\ResetPasswordNotification;
 use App\Domains\Notifications\Notifications\VerifyEmailNotification;
+use App\Domains\Profiles\Models\ClientProfile;
+use App\Domains\Profiles\Models\OwnerProfile;
 use App\Domains\Workspaces\Models\Workspace;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -237,6 +239,28 @@ class User extends Authenticatable implements FileOwner, HasLocalePreference, Ha
     public function setting(): HasOne
     {
         return $this->hasOne(UserSetting::class);
+    }
+
+    /**
+     * The Property Owner identity record (Phase 2) — present when the user
+     * registered as an owner or an admin provisioned one. One per user.
+     *
+     * @return HasOne<OwnerProfile, $this>
+     */
+    public function ownerProfile(): HasOne
+    {
+        return $this->hasOne(OwnerProfile::class);
+    }
+
+    /**
+     * The Client / Tenant rental record (Phase 2) — present when the user
+     * registered as a client. One per user.
+     *
+     * @return HasOne<ClientProfile, $this>
+     */
+    public function clientProfile(): HasOne
+    {
+        return $this->hasOne(ClientProfile::class);
     }
 
     /**

@@ -34,6 +34,8 @@ export function useSidebarItems() {
     const equipmentEnabled = computed(() => page.props.modules?.equipment?.enabled ?? false);
     const equipmentCategoryEnabled = computed(() => page.props.modules?.equipment_category?.enabled ?? false);
     const branchEnabled = computed(() => page.props.modules?.branch?.enabled ?? false);
+    const ownerProfileEnabled = computed(() => page.props.modules?.owner_profile?.enabled ?? false);
+    const clientProfileEnabled = computed(() => page.props.modules?.client_profile?.enabled ?? false);
     const canManageEmailTemplates = computed(() => page.props.auth?.can?.manage_email_templates === true);
 
     // The workspace the rail is scoped to. `current_workspace` is resolved on
@@ -73,6 +75,12 @@ export function useSidebarItems() {
                 // registry like the other modules; every member may view the
                 // org structure, so there is no extra permission gate here.
                 { id: 'branches', href: wsHref('/branches'), label: t('rail.branches'), icon: 'workspace', match: railMatch((s) => s.startsWith('/branches')), hideWhen: () => !branchEnabled.value },
+                // Owner / Client profiles (Phase 2) — the housing company's
+                // people records. Module-gated like Branches; viewing itself
+                // is permission-gated server-side, so the entries only hide
+                // when the module is disabled.
+                { id: 'owners', href: wsHref('/owners'), label: t('rail.owners'), icon: 'user', match: railMatch((s) => s.startsWith('/owners')), hideWhen: () => !ownerProfileEnabled.value },
+                { id: 'clients', href: wsHref('/clients'), label: t('rail.clients'), icon: 'users', match: railMatch((s) => s.startsWith('/clients')), hideWhen: () => !clientProfileEnabled.value },
                 // The Equipment module — the template for real file-owning
                 // modules (Car, Medicine, …). Gated by the `modules` registry,
                 // so toggling it off in /admin/modules hides this entry. The

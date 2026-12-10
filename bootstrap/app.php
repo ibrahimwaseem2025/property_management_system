@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Access\Http\Middleware\EnsureSuperAdmin;
+use App\Domains\Access\Http\Middleware\EnsureTwoFactorConfirmed;
 use App\Domains\Access\Http\Middleware\EnsureWorkspaceAdmin;
 use App\Domains\Chat\Http\Middleware\EnsureChatEnabled;
 use App\Domains\Files\Http\Middleware\EnsureCompanyStorageAvailable;
@@ -82,6 +83,10 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             EnsureUserIsNotBanned::class,
             EnforceAppSettings::class,
+            // Mandatory MFA for administrative roles (Phase 2) — runs after
+            // auth (priority-sorted middleware) so the signed-in user is
+            // available; guests pass untouched to `auth`.
+            EnsureTwoFactorConfirmed::class,
         ]);
 
         $middleware->alias([

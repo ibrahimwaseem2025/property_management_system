@@ -30,11 +30,29 @@ class WorkspaceMembership
      * SuperAdmin — that is a platform flag on the user row, not a workspace
      * role (see `User::isSuperAdmin()`).
      *
+     * Phase 2 (Housing_4_Raajje) adds the organisational roles: internal
+     * staff (Branch Manager, Staff, Receptionist) and external audiences
+     * (Owner, Client) that self-register. Admin remains the "System
+     * Administrator" mapping — see docs/roles-and-profiles.md.
+     *
      * @return array<int, string>
      */
     public static function assignableRoles(): array
     {
-        return ['Admin', 'Editor', 'User'];
+        return ['Admin', 'Editor', 'User', 'Branch Manager', 'Staff', 'Receptionist', 'Owner', 'Client'];
+    }
+
+    /**
+     * Roles that must complete two-factor authentication when the platform's
+     * `require_2fa_for_admins` setting is enabled. The super-admin flag is
+     * checked separately by the enforcement middleware (it is a column, not
+     * a role).
+     *
+     * @return array<int, string>
+     */
+    public static function mfaRequiredRoles(): array
+    {
+        return ['Admin', 'Branch Manager'];
     }
 
     /**

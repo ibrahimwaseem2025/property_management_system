@@ -320,6 +320,8 @@ class ModuleRegistry
             'equipment' => (bool) config('equipment.enabled', true),
             'equipment_category' => (bool) config('equipment_category.enabled', true),
             'branch' => (bool) config('branch.enabled', true),
+            'owner_profile' => (bool) config('owner_profile.enabled', true),
+            'client_profile' => (bool) config('client_profile.enabled', true),
         ];
     }
 }

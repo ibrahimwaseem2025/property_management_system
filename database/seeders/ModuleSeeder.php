@@ -48,6 +48,24 @@ class ModuleSeeder extends Seeder
                 // Organisational metadata: a Log, but no file area.
                 'capabilities' => ['files' => false, 'log' => true],
             ],
+            [
+                // Phase 2: the Property Owner identity records (ID document +
+                // payout details stay behind the sensitive-data permission).
+                'key' => 'owner_profile',
+                'name' => 'Owners',
+                'morph_alias' => 'owner_profile',
+                'enabled' => (bool) config('owner_profile.enabled', true),
+                'capabilities' => ['files' => false, 'log' => true],
+            ],
+            [
+                // Phase 2: the Client / Tenant rental records (demographics,
+                // budget, preferences).
+                'key' => 'client_profile',
+                'name' => 'Clients',
+                'morph_alias' => 'client_profile',
+                'enabled' => (bool) config('client_profile.enabled', true),
+                'capabilities' => ['files' => false, 'log' => true],
+            ],
         ];
 
         foreach ($modules as $module) {

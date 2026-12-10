@@ -21,12 +21,18 @@ const invitedEmail = typeof window !== 'undefined'
     ? (new URLSearchParams(window.location.search).get('email') ?? '')
     : '';
 
+// Phase 2 (Housing_4_Raajje): the two external audiences self-register —
+// Property Owners and Clients. There is deliberately NO staff option: staff
+// accounts are administrator-provisioned. Leaving the choice empty keeps the
+// platform's legacy default role (used by invitation flows and general
+// sign-ups when this module is not the audience).
 const form = useForm({
     first_name: '',
     last_name: '',
     email: invitedEmail,
     password: '',
     password_confirmation: '',
+    account_type: '' as '' | 'owner' | 'client',
 });
 
 function submit() {
@@ -86,6 +92,49 @@ function submit() {
                 :error="form.errors.password_confirmation"
                 autocomplete="new-password"
             />
+
+            <!-- Account type (Phase 2): owner or client self-registration. -->
+            <div>
+                <label :style="{ display: 'block', fontSize: '10px', color: 'var(--fg-mute)', marginBottom: '6px', letterSpacing: '0.06em', fontWeight: 500 as const }">
+                    {{ t('auth.account_type') }}
+                </label>
+                <div :style="{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }">
+                    <button
+                        v-for="option in [
+                            { value: 'owner', label: t('auth.account_type_owner') },
+                            { value: 'client', label: t('auth.account_type_client') },
+                        ]"
+                        :key="option.value"
+                        type="button"
+                        :style="{
+                            background: form.account_type === option.value ? 'var(--panel2)' : 'transparent',
+                            color: 'var(--fg)',
+                            border: '1px solid ' + (form.account_type === option.value ? 'var(--accent)' : 'var(--border)'),
+                            padding: '8px 10px',
+                            borderRadius: '5px',
+                            fontSize: '12px',
+                            cursor: 'pointer',
+                            fontFamily: 'inherit',
+                            textAlign: 'left' as const,
+                            display: 'flex',
+                            flexDirection: 'column' as const,
+                            gap: '2px',
+                        }"
+                        @click="form.account_type = form.account_type === option.value ? '' : (option.value as 'owner' | 'client')"
+                    >
+                        <span :style="{ fontWeight: 500 }">{{ option.label }}</span>
+                        <span :style="{ fontSize: '10px', color: 'var(--fg-mute)' }">
+                            {{ option.value === 'owner' ? t('auth.account_type_owner_hint') : t('auth.account_type_client_hint') }}
+                        </span>
+                    </button>
+                </div>
+                <p v-if="form.errors.account_type" :style="{ color: 'var(--danger, #e5484d)', fontSize: '11px', margin: '6px 0 0' }">
+                    {{ form.errors.account_type }}
+                </p>
+                <p :style="{ fontSize: '10.5px', color: 'var(--fg-mute)', margin: '8px 0 0' }">
+                    {{ t('auth.account_type_staff_note') }}
+                </p>
+            </div>
 
             <button
                 type="submit"
