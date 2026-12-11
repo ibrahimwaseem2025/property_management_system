@@ -11,6 +11,7 @@ use App\Domains\Workspaces\Models\Workspace;
 use Database\Seeders\GeographySeeder;
 use Database\Seeders\PropertyTypeSeeder;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -71,8 +72,8 @@ it('encrypts plaintext bank fields in place in the encrypted-cast format', funct
     expect($report['bank_fields_encrypted'])->toBe(2)
         ->and($row->bank_account_number)->not->toBe('7700123456')
         // The model's `encrypted` cast reads this format back transparently.
-        ->and(Illuminate\Support\Facades\Crypt::decryptString($row->bank_account_number))->toBe('7700123456')
-        ->and(Illuminate\Support\Facades\Crypt::decryptString($row->payout_notes))->toBe('Call before payout');
+        ->and(Crypt::decryptString($row->bank_account_number))->toBe('7700123456')
+        ->and(Crypt::decryptString($row->payout_notes))->toBe('Call before payout');
 });
 
 it('is idempotent — already-encrypted bank values are never re-encrypted', function () {

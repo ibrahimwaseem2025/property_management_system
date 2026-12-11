@@ -7,6 +7,7 @@ use App\Domains\Users\Models\User;
 use App\Domains\Workspaces\Models\Workspace;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -110,8 +111,8 @@ it('replays the full upgrade path over legacy rows', function () {
     // Bank fields encrypted in place — encrypted-cast format so the model
     // casts keep reading them transparently.
     expect($firstDual->bank_account_number)->not->toBe('7700123456')
-        ->and(Illuminate\Support\Facades\Crypt::decryptString($firstDual->bank_account_number))->toBe('7700123456')
-        ->and(Illuminate\Support\Facades\Crypt::decryptString($firstDual->payout_notes))->toBe('Legacy payout note');
+        ->and(Crypt::decryptString($firstDual->bank_account_number))->toBe('7700123456')
+        ->and(Crypt::decryptString($firstDual->payout_notes))->toBe('Legacy payout note');
 
     // Owner B got its own registry row; the dual-role owner's two rows
     // each link a registry row of their own workspace (cross-workspace
