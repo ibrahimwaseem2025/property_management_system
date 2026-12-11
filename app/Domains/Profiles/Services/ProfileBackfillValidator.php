@@ -123,7 +123,9 @@ final class ProfileBackfillValidator
         $duplicates = DB::table('identity_registry')
             ->selectRaw('workspace_id, document_type, id_hash, COUNT(*) as c')
             ->groupBy('workspace_id', 'document_type', 'id_hash')
-            ->having('c', '>', 1)
+            // A bare SELECT alias is not usable in HAVING on PostgreSQL (42703);
+            // the aggregate must be repeated there.
+            ->havingRaw('COUNT(*) > ?', [1])
             ->get();
 
         if ($duplicates->isNotEmpty()) {

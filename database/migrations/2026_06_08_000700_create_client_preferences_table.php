@@ -15,8 +15,9 @@ use Illuminate\Support\Facades\Schema;
  * searches.
  *
  * The default-row uniqueness is a PARTIAL unique index
- * (client_profile_id WHERE is_default) — identical syntax on SQLite and
- * PostgreSQL; the service layer adds a friendly check on top.
+ * (client_profile_id WHERE is_default); the predicate literal is driver-
+ * specific (PostgreSQL rejects a boolean compared to an integer), and the
+ * service layer adds a friendly check on top.
  */
 return new class extends Migration
 {
@@ -45,11 +46,18 @@ return new class extends Migration
             $table->index(['workspace_id', 'client_profile_id']);
         });
 
-        // Partial unique — one default row per client (dual-engine syntax).
-        DB::statement(
+        // Partial unique — one default row per client. PostgreSQL types the
+        // predicate strictly (boolean = integer is operator 42883), so emit
+        // the engine-appropriate literal.
+        $isDefault = DB::connection()->getDriverName() === 'pgsql'
+            ? '"is_default" = true'
+            : '"is_default" = 1';
+
+        DB::statement(sprintf(
             'CREATE UNIQUE INDEX "client_preferences_one_default_per_client" '
-            .'ON "client_preferences" ("client_profile_id") WHERE "is_default" = 1',
-        );
+            .'ON "client_preferences" ("client_profile_id") WHERE %s',
+            $isDefault,
+        ));
     }
 
     public function down(): void

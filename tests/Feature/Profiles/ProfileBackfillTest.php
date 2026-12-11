@@ -145,6 +145,24 @@ it('V4: the (workspace, document_type, id_hash) uniqueness is enforced by the da
     expect(fn () => app(ProfileBackfillValidator::class)->validate())->not->toThrow(RuntimeException::class);
 });
 
+it('V4: builds its HAVING clause from the aggregate, never the SELECT alias (PostgreSQL-safe)', function () {
+    // PostgreSQL rejects "having \"c\" > 1" (42703: column c does not exist) —
+    // the alias is only visible in the result set. Pin the portable form.
+    $sql = [];
+    DB::listen(function ($query) use (&$sql): void {
+        $sql[] = $query->sql;
+    });
+
+    app(ProfileBackfillValidator::class)->validate();
+
+    $v4 = collect($sql)->first(fn (string $query): bool => str_contains($query, 'identity_registry')
+        && str_contains($query, 'group by'));
+
+    expect($v4)->not->toBeNull()
+        ->and($v4)->toContain('having COUNT(*) > ?')
+        ->and($v4)->not->toMatch('/having\s+"?c"?\s*>/i');
+});
+
 it('V5: rejects a profile linking a registry row of another workspace (composite FK blocks the data path)', function () {
     $wsA = Workspace::factory()->create();
     $wsB = Workspace::factory()->create();
