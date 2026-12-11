@@ -49,9 +49,12 @@ it('registers a property owner with the Owner role and an owner profile', functi
     app(PermissionRegistrar::class)->setPermissionsTeamId($this->defaultWorkspace->id);
     expect($user->hasRole('Owner'))->toBeTrue();
 
+    // Phase R1: the profile is a workspace-scoped row stamped with the
+    // workspace the account joined (defaults), status pending until verified.
     $profile = OwnerProfile::query()->where('user_id', $user->id)->first();
     expect($profile)->not->toBeNull()
-        ->and($profile->id_type)->toBe('national_id')
+        ->and($profile->workspace_id)->toBe($this->defaultWorkspace->id)
+        ->and($profile->status->value)->toBe('pending')
         ->and($profile->payout_method)->toBe('bank_transfer');
 });
 
@@ -66,6 +69,7 @@ it('registers a client with the Client role and a client profile', function () {
 
     $profile = ClientProfile::query()->where('user_id', $user->id)->first();
     expect($profile)->not->toBeNull()
+        ->and($profile->workspace_id)->toBe($this->defaultWorkspace->id)
         ->and($profile->currency)->toBe('MVR')
         ->and($profile->furnished)->toBe('any');
 });

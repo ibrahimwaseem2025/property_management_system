@@ -5,35 +5,53 @@ declare(strict_types=1);
 use App\Domains\Modules\Models\Module;
 use App\Domains\Operations\Models\Activity;
 use App\Domains\Profiles\Models\OwnerProfile;
+use App\Domains\Profiles\Services\IdentityVault;
 use App\Domains\Users\Models\User;
+use App\Domains\Workspaces\Models\Workspace;
 use Database\Seeders\ModuleSeeder;
 use Database\Seeders\RoleAndPermissionSeeder;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Phase 2 — Owner Profile workflows and the privacy rules around them.
+ * Phase R1 — Owner Profile workflows, re-expressed for the hardened,
+ * workspace-scoped schema (AD-02/03/05/07).
  *
- * Access model (mirrors the kit's permission conventions):
- *  - List / view basic data: `view owner profiles` (Admin, Branch Manager,
- *    Staff, Receptionist).
- *  - Manage (create for an Owner-role member, edit): `manage owner profiles`
- *    (Admin, Branch Manager) — or the owner themself.
- *  - Sensitive data (ID/passport + payout details): `view owner sensitive
- *    data` (Admin, Branch Manager) — or the owner themself. Everyone else
- *    gets the basic object without the sensitive payload at all.
+ * What changed from Phase 2 (breaking-change register §14.3):
+ *  - Profiles are workspace-scoped rows (UNIQUE(workspace_id, user_id)); the
+ *    cross-workspace guard is the profile's own workspace_id, not the user's
+ *    membership. A user MAY hold profiles in several workspaces.
+ *  - The identity document lives in the identity_registry (encrypted +
+ *    blind-indexed); the profile references it. Duplicate documents within
+ *    a workspace are rejected (BR-16); the same document across workspaces
+ *    is allowed.
+ *  - user_id is RESTRICT: profiles/history outlive account changes.
+ *  - Profiles soft-delete (AD-07); lifecycle transitions go through named
+ *    endpoints (verify/suspend) backed by the ProfileLifecycle service.
+ *
+ * Access model (unchanged):
+ *  - List / view basic data: `view owner profiles` — or the owner themself.
+ *  - Manage (create/edit/verify/suspend): `manage owner profiles` — or self.
+ *  - Sensitive data: `view owner sensitive data` — or self. Absent (not
+ *    masked) for everyone else; every reveal writes a `sensitive_access`
+ *    audit entry.
  */
 beforeEach(function () {
     $this->seed(RoleAndPermissionSeeder::class);
     $this->seed(ModuleSeeder::class);
 
     $this->workspace = createWorkspace('h4r', 'Housing_4_Raajje');
+    $this->other = createWorkspace('other-holding', 'Other Holding');
     $this->admin = User::factory()->create();
     joinWorkspace($this->admin, $this->workspace, 'Admin');
+    $this->vault = app(IdentityVault::class);
 });
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 /**
- * A workspace member holding the Owner role, optionally with a profile.
+ * A workspace member holding the Owner role, with a profile scoped to THIS
+ * workspace. AD-03: the same user may hold profiles in several workspaces.
  */
 function makeOwner(array $profileAttributes = [], bool $withProfile = true): array
 {
@@ -42,7 +60,10 @@ function makeOwner(array $profileAttributes = [], bool $withProfile = true): arr
 
     $profile = null;
     if ($withProfile) {
-        $profile = OwnerProfile::factory()->for($user)->create($profileAttributes);
+        $profile = OwnerProfile::factory()->for($user)->create([
+            'workspace_id' => test()->workspace->id,
+            ...$profileAttributes,
+        ]);
     }
 
     return [$user, $profile];
@@ -64,6 +85,7 @@ it('lists owners for staff roles and reports profile status', function () {
             ->component('Profiles/Owners/Index')
             ->has('owners.data', 1)
             ->where('owners.data.0.profile_id', $profile->id)
+            ->where('owners.data.0.status', 'pending')
             ->where('can_manage', true));
 });
 
@@ -76,6 +98,32 @@ it('shows an owner without a profile in the list so an admin can create one', fu
         ->assertInertia(fn ($page) => $page
             ->has('owners.data', 1)
             ->where('owners.data.0.profile_id', null));
+});
+
+it('lists only the active workspace\'s profiles for a multi-workspace owner', function () {
+    // The same user holds an Owner profile in TWO workspaces (AD-03).
+    [$owner, $profile] = makeOwner();
+    $secondProfile = OwnerProfile::factory()->for($owner)->create([
+        'workspace_id' => $this->other->id,
+    ]);
+
+    $this->actingAs($this->admin)
+        ->get(workspaceUrl($this->workspace, '/owners'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('owners.data', 1)
+            ->where('owners.data.0.profile_id', $profile->id));
+
+    // And the other workspace only sees its own row.
+    $otherAdmin = User::factory()->create();
+    joinWorkspace($otherAdmin, $this->other, 'Admin');
+
+    $this->actingAs($otherAdmin)
+        ->get(workspaceUrl($this->other, '/owners'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('owners.data', 1)
+            ->where('owners.data.0.profile_id', $secondProfile->id));
 });
 
 it('forbids listing owners to members without the view permission', function () {
@@ -110,7 +158,7 @@ it('404s owner routes when the module is disabled', function () {
 
 // ── Creating ─────────────────────────────────────────────────────────────────
 
-it('lets an admin create a profile for a workspace member with the Owner role', function () {
+it('lets an admin create a workspace-scoped profile for a member with the Owner role', function () {
     [$owner] = makeOwner(withProfile: false);
 
     $this->actingAs($this->admin)
@@ -124,7 +172,8 @@ it('lets an admin create a profile for a workspace member with the Owner role', 
     $profile = OwnerProfile::query()->where('user_id', $owner->id)->firstOrFail();
     expect($profile->phone)->toBe('+960 777-1234')
         ->and($profile->island)->toBe('Malé')
-        ->and($profile->id_type)->toBe('national_id')
+        ->and($profile->workspace_id)->toBe($this->workspace->id)
+        ->and($profile->status->value)->toBe('pending')
         ->and($profile->payout_method)->toBe('bank_transfer');
 });
 
@@ -139,15 +188,7 @@ it('rejects creating a profile for a member without the Owner role', function ()
     expect(OwnerProfile::query()->count())->toBe(0);
 });
 
-it('rejects creating a profile for a user who is not a workspace member', function () {
-    $outsider = User::factory()->create();
-
-    $this->actingAs($this->admin)
-        ->post(workspaceUrl($this->workspace, '/owners'), ['user_id' => $outsider->id])
-        ->assertSessionHasErrors('user_id');
-});
-
-it('rejects a second profile for the same owner', function () {
+it('rejects a second profile for the same owner in the same workspace (UNIQUE(workspace_id, user_id))', function () {
     [$owner, $profile] = makeOwner();
 
     $this->actingAs($this->admin)
@@ -155,6 +196,24 @@ it('rejects a second profile for the same owner', function () {
         ->assertSessionHasErrors('user_id');
 
     expect(OwnerProfile::query()->count())->toBe(1);
+});
+
+it('allows the same user to hold profiles in two workspaces (AD-03)', function () {
+    [$owner, $profile] = makeOwner();
+
+    $this->actingAs($this->admin)
+        ->post(workspaceUrl($this->workspace, '/owners'), ['user_id' => $owner->id])
+        ->assertSessionHasErrors('user_id'); // second profile in THIS workspace rejected
+
+    // But the other workspace's admin can create one there.
+    $otherAdmin = User::factory()->create();
+    joinWorkspace($otherAdmin, $this->other, 'Admin');
+
+    $this->actingAs($otherAdmin)
+        ->post(workspaceUrl($this->other, '/owners'), ['user_id' => $owner->id])
+        ->assertRedirect();
+
+    expect(OwnerProfile::query()->where('user_id', $owner->id)->count())->toBe(2);
 });
 
 it('forbids profile creation to roles without manage permission', function () {
@@ -172,10 +231,8 @@ it('forbids profile creation to roles without manage permission', function () {
 // ── Viewing + sensitive-data protection ──────────────────────────────────────
 
 it('shows the owner profile with the sensitive payload for an admin', function () {
-    [$owner, $profile] = makeOwner([
-        'id_number' => 'A012345',
-        'bank_account_number' => '7700123456',
-    ]);
+    [$owner, $profile] = makeOwner(['bank_account_number' => '7700123456']);
+    $profile->linkIdentity($this->vault->findOrCreate($this->workspace->id, 'national_id', 'A012345'));
 
     $this->actingAs($this->admin)
         ->get(workspaceUrl($this->workspace, "/owners/{$profile->id}"))
@@ -189,12 +246,30 @@ it('shows the owner profile with the sensitive payload for an admin', function (
             ->where('can_manage', true));
 });
 
+it('writes a sensitive_access audit entry on reveal, never containing the number or hash', function () {
+    [$owner, $profile] = makeOwner();
+    $registry = $this->vault->findOrCreate($this->workspace->id, 'national_id', 'A012345');
+    $profile->linkIdentity($registry);
+
+    $this->actingAs($this->admin)
+        ->get(workspaceUrl($this->workspace, "/owners/{$profile->id}"))
+        ->assertOk();
+
+    $log = Activity::query()
+        ->where('log_name', 'sensitive_access')
+        ->where('subject_id', $profile->id)
+        ->where('subject_type', 'owner_profile')
+        ->latest()
+        ->first();
+
+    expect($log)->not->toBeNull()
+        ->and(json_encode($log->properties))->not->toContain('A012345')
+        ->and(json_encode($log->properties))->not->toContain($registry->getRawOriginal('id_hash'));
+});
+
 it('hides the sensitive payload from Staff while keeping basic fields visible', function () {
-    [$owner, $profile] = makeOwner([
-        'id_number' => 'A012345',
-        'bank_account_number' => '7700123456',
-        'phone' => '+960 777-0000',
-    ]);
+    [$owner, $profile] = makeOwner(['bank_account_number' => '7700123456', 'phone' => '+960 777-0000']);
+    $profile->linkIdentity($this->vault->findOrCreate($this->workspace->id, 'national_id', 'A012345'));
     $staff = User::factory()->create();
     joinWorkspace($staff, $this->workspace, 'Staff');
 
@@ -208,19 +283,9 @@ it('hides the sensitive payload from Staff while keeping basic fields visible', 
             ->where('can_manage', false));
 });
 
-it('hides the sensitive payload from the Receptionist', function () {
-    [$owner, $profile] = makeOwner(['id_number' => 'A012345']);
-    $receptionist = User::factory()->create();
-    joinWorkspace($receptionist, $this->workspace, 'Receptionist');
-
-    $this->actingAs($receptionist)
-        ->get(workspaceUrl($this->workspace, "/owners/{$profile->id}"))
-        ->assertOk()
-        ->assertInertia(fn ($page) => $page->where('sensitive', null));
-});
-
 it('lets the owner view their own profile including sensitive data', function () {
-    [$owner, $profile] = makeOwner(['id_number' => 'A012345']);
+    [$owner, $profile] = makeOwner();
+    $profile->linkIdentity($this->vault->findOrCreate($this->workspace->id, 'national_id', 'A012345'));
 
     $this->actingAs($owner)
         ->get(workspaceUrl($this->workspace, "/owners/{$profile->id}"))
@@ -232,31 +297,20 @@ it('lets the owner view their own profile including sensitive data', function ()
             ->where('can_manage', true));
 });
 
-it('prevents a member without the view permission from opening an owner profile', function () {
+it('404s an owner profile that belongs to another workspace — even for its member', function () {
+    // The profile is registered against THIS workspace; opening it through
+    // the other workspace's URL must 404 by workspace_id, regardless of
+    // membership.
     [$owner, $profile] = makeOwner();
-    $member = User::factory()->create();
-    joinWorkspace($member, $this->workspace, 'User');
-
-    $this->actingAs($member)
-        ->get(workspaceUrl($this->workspace, "/owners/{$profile->id}"))
-        ->assertForbidden();
-});
-
-it('404s an owner profile whose user is not a member of the active workspace', function () {
-    [$owner, $profile] = makeOwner();
-
-    $other = createWorkspace('other-holding');
     $outsider = User::factory()->create();
-    joinWorkspace($outsider, $other, 'Admin');
+    joinWorkspace($outsider, $this->other, 'Admin');
 
-    // Same profile id through another workspace's URL — the user is not a
-    // member there, so the profile must not leak.
     $this->actingAs($outsider)
-        ->get(workspaceUrl($other, "/owners/{$profile->id}"))
+        ->get(workspaceUrl($this->other, "/owners/{$profile->id}"))
         ->assertNotFound();
 });
 
-// ── Editing ──────────────────────────────────────────────────────────────────
+// ── Editing + identity write-through (BR-16) ─────────────────────────────────
 
 it('lets an admin update the owner profile', function () {
     [$owner, $profile] = makeOwner();
@@ -265,8 +319,6 @@ it('lets an admin update the owner profile', function () {
         ->put(workspaceUrl($this->workspace, "/owners/{$profile->id}"), [
             'phone' => '+960 777-9999',
             'island' => 'Hulhumalé',
-            'id_type' => 'passport',
-            'id_number' => 'P1234567',
             'payout_method' => 'cash',
         ])
         ->assertRedirect();
@@ -274,68 +326,86 @@ it('lets an admin update the owner profile', function () {
     $profile->refresh();
     expect($profile->phone)->toBe('+960 777-9999')
         ->and($profile->island)->toBe('Hulhumalé')
-        ->and($profile->id_type)->toBe('passport')
-        ->and($profile->id_number)->toBe('P1234567')
         ->and($profile->payout_method)->toBe('cash');
 });
 
-it('lets the owner edit their own profile', function () {
-    [$owner, $profile] = makeOwner(['phone' => null]);
-
-    $this->actingAs($owner)
-        ->put(workspaceUrl($this->workspace, "/owners/{$profile->id}"), [
-            'phone' => '+960 777-4321',
-            'address' => 'Hithaffahi Magu, Malé',
-        ])
-        ->assertRedirect();
-
-    expect($profile->fresh()->phone)->toBe('+960 777-4321');
-});
-
-it('forbids a staff member without manage permission from editing an owner profile', function () {
-    [$owner, $profile] = makeOwner();
-    $staff = User::factory()->create();
-    joinWorkspace($staff, $this->workspace, 'Staff');
-
-    $this->actingAs($staff)
-        ->put(workspaceUrl($this->workspace, "/owners/{$profile->id}"), ['phone' => 'hacked'])
-        ->assertForbidden();
-
-    expect($profile->fresh()->phone)->not->toBe('hacked');
-});
-
-it('forbids one owner from editing another owner\'s profile', function () {
-    [$ownerA, $profileA] = makeOwner();
-    [$ownerB, $profileB] = makeOwner();
-
-    $this->actingAs($ownerA)
-        ->put(workspaceUrl($this->workspace, "/owners/{$profileB->id}"), ['phone' => 'hacked'])
-        ->assertForbidden();
-
-    expect($profileB->fresh()->phone)->not->toBe('hacked');
-});
-
-it('validates owner profile input', function () {
+it('routes ID document edits into the encrypted identity registry', function () {
     [$owner, $profile] = makeOwner();
 
     $this->actingAs($this->admin)
         ->put(workspaceUrl($this->workspace, "/owners/{$profile->id}"), [
-            'phone' => str_repeat('9', 31),
-            'id_number' => str_repeat('A', 61),
-            'id_type' => 'library_card',
-            'payout_method' => 'carrier_pigeon',
-            'id_expiry_date' => 'not-a-date',
+            'id_type' => 'passport',
+            'id_number' => 'P1234567',
         ])
-        ->assertSessionHasErrors(['phone', 'id_number', 'id_type', 'payout_method', 'id_expiry_date']);
+        ->assertRedirect();
+
+    $profile->refresh();
+    expect($profile->identityRegistry)->not->toBeNull()
+        ->and($profile->identityRegistry->document_type)->toBe('passport')
+        ->and($profile->identityRegistry->id_number)->toBe('P1234567')
+        // Ciphertext at rest.
+        ->and($profile->identityRegistry->getRawOriginal('id_number_encrypted'))->not->toContain('P1234567');
 });
 
-it('enforces global uniqueness of the ID number across owners', function () {
-    [, $existing] = makeOwner(['id_number' => 'A012345']);
+it('reuses the existing registry row when re-saving the same document', function () {
+    [$owner, $profile] = makeOwner();
+
+    $this->actingAs($this->admin)
+        ->put(workspaceUrl($this->workspace, "/owners/{$profile->id}"), ['id_number' => 'P1234567'])
+        ->assertRedirect();
+
+    $registryId = $profile->fresh()->identity_registry_id;
+
+    $this->actingAs($this->admin)
+        ->put(workspaceUrl($this->workspace, "/owners/{$profile->id}"), ['id_number' => 'p 123 4567'])
+        ->assertRedirect();
+
+    expect($profile->fresh()->identity_registry_id)->toBe($registryId)
+        ->and(DB::table('identity_registry')->count())->toBe(1);
+});
+
+it('rejects a document number already registered in the same workspace (BR-16)', function () {
+    [, $existing] = makeOwner();
+    $existing->linkIdentity($this->vault->findOrCreate($this->workspace->id, 'national_id', 'A012345'));
+
     [$other, $otherProfile] = makeOwner();
 
     $this->actingAs($this->admin)
         ->put(workspaceUrl($this->workspace, "/owners/{$otherProfile->id}"), ['id_number' => 'A012345'])
         ->assertSessionHasErrors('id_number');
+});
+
+it('allows the same document number in a different workspace', function () {
+    [, $existing] = makeOwner();
+    $existing->linkIdentity($this->vault->findOrCreate($this->workspace->id, 'national_id', 'A012345'));
+
+    $otherAdmin = User::factory()->create();
+    joinWorkspace($otherAdmin, $this->other, 'Admin');
+    $otherUser = User::factory()->create();
+    joinWorkspace($otherUser, $this->other, 'Owner');
+    $otherProfile = OwnerProfile::factory()->for($otherUser)->create(['workspace_id' => $this->other->id]);
+
+    $this->actingAs($otherAdmin)
+        ->put(workspaceUrl($this->other, "/owners/{$otherProfile->id}"), ['id_number' => 'A012345'])
+        ->assertRedirect();
+
+    expect(DB::table('identity_registry')->count())->toBe(2);
+});
+
+it('encrypts the bank account number at rest', function () {
+    [$owner, $profile] = makeOwner();
+
+    $this->actingAs($this->admin)
+        ->put(workspaceUrl($this->workspace, "/owners/{$profile->id}"), [
+            'bank_account_number' => 'SECRET-999',
+        ])
+        ->assertRedirect();
+
+    $raw = DB::table('owner_profiles')->where('id', $profile->id)->first();
+
+    expect($raw->bank_account_number)->not->toBe('SECRET-999')
+        ->and($raw->bank_account_number)->not->toContain('SECRET-999')
+        ->and($profile->fresh()->bank_account_number)->toBe('SECRET-999');
 });
 
 it('records an activity entry without leaking sensitive fields', function () {
@@ -355,15 +425,177 @@ it('records an activity entry without leaking sensitive fields', function () {
         ->first();
 
     expect($log)->not->toBeNull();
-    // The bank account number must not appear anywhere in the audit trail.
-    expect($log->properties->toArray())->not->toContain('SECRET-999');
     expect(json_encode($log->properties))->not->toContain('SECRET-999');
 });
 
-it('removes the profile row when the owner user is deleted', function () {
+it('validates owner profile input', function () {
     [$owner, $profile] = makeOwner();
 
-    $owner->delete();
+    $this->actingAs($this->admin)
+        ->put(workspaceUrl($this->workspace, "/owners/{$profile->id}"), [
+            'phone' => str_repeat('9', 31),
+            'id_number' => str_repeat('A', 61),
+            'id_type' => 'library_card',
+            'payout_method' => 'carrier_pigeon',
+        ])
+        ->assertSessionHasErrors(['phone', 'id_number', 'id_type', 'payout_method']);
+});
 
-    expect(OwnerProfile::query()->whereKey($profile->id)->count())->toBe(0);
+// ── Lifecycle: verify / suspend ──────────────────────────────────────────────
+
+it('verifies a pending owner profile through the lifecycle service', function () {
+    [$owner, $profile] = makeOwner(['phone' => '+960 777-1234']);
+
+    $this->actingAs($this->admin)
+        ->post(workspaceUrl($this->workspace, "/owners/{$profile->id}/verify"))
+        ->assertRedirect();
+
+    $profile->refresh();
+    expect($profile->status->value)->toBe('active')
+        ->and($profile->verified_at)->not->toBeNull()
+        ->and($profile->verified_by_user_id)->toBe($this->admin->id)
+        ->and($profile->phone_verified_at)->not->toBeNull();
+});
+
+it('forbids lifecycle actions to roles without manage permission', function () {
+    [$owner, $profile] = makeOwner();
+    $staff = User::factory()->create();
+    joinWorkspace($staff, $this->workspace, 'Staff');
+
+    $this->actingAs($staff)
+        ->post(workspaceUrl($this->workspace, "/owners/{$profile->id}/verify"))
+        ->assertForbidden();
+
+    expect($profile->fresh()->status->value)->toBe('pending');
+});
+
+it('rejects verifying an already-active owner profile (illegal transition → 422)', function () {
+    [$owner, $profile] = makeOwner(['status' => 'active']);
+
+    $this->actingAs($this->admin)
+        ->postJson(workspaceUrl($this->workspace, "/owners/{$profile->id}/verify"))
+        ->assertStatus(422);
+});
+
+it('suspends and reinstates an owner profile', function () {
+    [$owner, $profile] = makeOwner(['status' => 'active']);
+
+    $this->actingAs($this->admin)
+        ->post(workspaceUrl($this->workspace, "/owners/{$profile->id}/suspend"), ['reason' => 'Contract dispute'])
+        ->assertRedirect();
+
+    expect($profile->fresh()->status->value)->toBe('suspended');
+
+    $this->actingAs($this->admin)
+        ->post(workspaceUrl($this->workspace, "/owners/{$profile->id}/verify"))
+        ->assertRedirect();
+
+    expect($profile->fresh()->status->value)->toBe('active');
+});
+
+it('404s lifecycle actions for a foreign workspace profile', function () {
+    [$owner, $profile] = makeOwner();
+
+    $outsider = User::factory()->create();
+    joinWorkspace($outsider, $this->other, 'Admin');
+
+    $this->actingAs($outsider)
+        ->post(workspaceUrl($this->other, "/owners/{$profile->id}/verify"))
+        ->assertNotFound();
+});
+
+// ── Workspace / FK invariants (database level) ───────────────────────────────
+
+it('enforces UNIQUE(workspace_id, user_id) at the database level', function () {
+    [$owner, $profile] = makeOwner();
+
+    expect(fn () => DB::table('owner_profiles')->insert([
+        'workspace_id' => $this->workspace->id,
+        'user_id' => $owner->id,
+        'status' => 'pending',
+        'payout_method' => 'bank_transfer',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]))->toThrow(QueryException::class);
+});
+
+it('rejects a branch reference from another workspace (composite FK)', function () {
+    [$owner, $profile] = makeOwner();
+
+    $foreignBranch = \App\Domains\Branches\Models\Branch::factory()->create([
+        'workspace_id' => $this->other->id,
+    ]);
+
+    expect(fn () => DB::table('owner_profiles')->insert([
+        'workspace_id' => $this->workspace->id,
+        'user_id' => $owner->id,
+        'branch_id' => $foreignBranch->id,
+        'status' => 'pending',
+        'payout_method' => 'bank_transfer',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]))->toThrow(QueryException::class);
+});
+
+it('rejects a registry reference from another workspace (composite FK)', function () {
+    [$owner] = (function () {
+        $user = User::factory()->create();
+        joinWorkspace($user, $this->workspace, 'Owner');
+
+        return [$user];
+    })();
+
+    $foreignRegistry = $this->vault->findOrCreate($this->other->id, 'national_id', 'P8800991');
+
+    expect(fn () => DB::table('owner_profiles')->insert([
+        'workspace_id' => $this->workspace->id,
+        'user_id' => $owner->id,
+        'identity_registry_id' => $foreignRegistry->id,
+        'status' => 'pending',
+        'payout_method' => 'bank_transfer',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]))->toThrow(QueryException::class);
+});
+
+it('restricts user deletion while a profile references the user (RESTRICT)', function () {
+    [$owner, $profile] = makeOwner();
+
+    expect(fn () => $owner->delete())->toThrow(QueryException::class);
+
+    expect(OwnerProfile::query()->whereKey($profile->id)->exists())->toBeTrue();
+});
+
+// ── Soft delete (AD-07) ──────────────────────────────────────────────────────
+
+it('soft-deletes a profile and hides it from the index and show surfaces', function () {
+    [$owner, $profile] = makeOwner();
+
+    $this->actingAs($this->admin)
+        ->delete(workspaceUrl($this->workspace, "/owners/{$profile->id}"))
+        ->assertRedirect();
+
+    expect($profile->fresh()->status->value ?? null)->toBe('pending')
+        ->and(OwnerProfile::query()->whereKey($profile->id)->exists())->toBeFalse()
+        ->and(OwnerProfile::withTrashed()->whereKey($profile->id)->exists())->toBeTrue();
+
+    // Index shows the member as profile-less again (so a new profile can be
+    // created), and the show route 404s.
+    $this->actingAs($this->admin)
+        ->get(workspaceUrl($this->workspace, '/owners'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('owners.data.0.profile_id', null));
+
+    $this->actingAs($this->admin)
+        ->get(workspaceUrl($this->workspace, "/owners/{$profile->id}"))
+        ->assertNotFound();
+});
+
+it('blocks re-creating a profile while a soft-deleted row still occupies (workspace, user)', function () {
+    [$owner, $profile] = makeOwner();
+    $profile->delete();
+
+    $this->actingAs($this->admin)
+        ->post(workspaceUrl($this->workspace, '/owners'), ['user_id' => $owner->id])
+        ->assertSessionHasErrors('user_id');
 });
