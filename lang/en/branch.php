@@ -15,4 +15,8 @@ return [
     'manager_remove_first' => 'This member is the branch manager. Reassign the manager before removing them from the branch.',
     // Duplicate staff assignment on the same branch.
     'already_assigned' => 'This member is already assigned to this branch.',
+    // Branch location coverage (branch_service_areas) flash messages.
+    'service_area_attached' => 'Island coverage added to ":name".',
+    'service_area_removed' => 'Island coverage removed from ":name".',
+    'service_area_already_covered' => 'This island is already covered by this branch.',
 ];

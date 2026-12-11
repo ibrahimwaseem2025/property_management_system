@@ -38,6 +38,21 @@ erDiagram
     workspaces ||--o{ workspace_module_features : has
     modules ||--o{ workspace_module_features : overrides
 
+    workspaces ||--o{ branches : has
+    branches ||--o{ branch_user : assigns
+    users ||--o{ branch_user : assigned_to
+    users ||--o| branches : manages
+
+    workspaces ||--o{ branch_service_areas : scopes
+    branches ||--o{ branch_service_areas : covers
+    islands ||--o{ branch_service_areas : covered_by
+
+    atolls ||--o{ islands : groups
+    islands ||--o{ local_areas : subdivides
+
+    users ||--o| owner_profiles : has
+    users ||--o| client_profiles : has
+
     users {
         bigint id PK
         string first_name
@@ -166,6 +181,65 @@ erDiagram
         bigint permission_id FK
         bigint role_id FK
     }
+    branches {
+        bigint id PK
+        bigint workspace_id FK
+        string name
+        string slug
+        string address
+        boolean is_active
+        bigint manager_id FK
+    }
+    branch_user {
+        bigint branch_id PK_FK
+        bigint user_id PK_FK
+    }
+    branch_service_areas {
+        bigint id PK
+        bigint workspace_id FK
+        bigint branch_id FK
+        bigint island_id FK
+    }
+    countries {
+        bigint id PK
+        char iso_code UK
+        char iso3_code
+        string name
+    }
+    atolls {
+        bigint id PK
+        string name
+        string name_dv
+        string code
+    }
+    islands {
+        bigint id PK
+        bigint atoll_id FK
+        string name
+        boolean is_active
+    }
+    local_areas {
+        bigint id PK
+        bigint island_id FK
+        string name
+        boolean is_active
+    }
+    owner_profiles {
+        bigint id PK
+        bigint user_id UK_FK
+        string phone
+        string island
+        string id_type
+        string id_number UK
+        string payout_method
+    }
+    client_profiles {
+        bigint id PK
+        bigint user_id UK_FK
+        string phone
+        text preferred_islands
+        decimal max_rent_budget
+    }
 ```
 
 ## Table list
@@ -221,6 +295,29 @@ Evidence: `database/migrations/2026_04_20_160207_create_file_items_table.php`, `
 
 Evidence: `database/migrations/2026_05_27_115000_create_equipment_categories_table.php`, `2026_05_27_120000_create_equipment_table.php`, `app/Domains/Equipment/Models/Equipment.php`, `app/Domains/EquipmentCategory/Models/EquipmentCategory.php`.
 
+### Branch module tables (Phase 1 + Phase 01 coverage)
+- `branches`: the workspace's physical offices (Malé / Hulhumalé / Villingili); `name` and `slug` unique per workspace, archive via `is_active`, optional single `manager_id` FK (must be assigned staff — controller invariant). Blueprint deviation note: the master blueprint §2.1 also lists `code/phone/email`; the adopted lean schema omits them until a consumer exists (see `docs/phases/phase_01_geography/geography.md`).
+- `branch_user`: staff assignments; composite PK `(branch_id, user_id)`, timestamps.
+- `branch_service_areas`: branch location coverage (blueprint §2.5); `unique(workspace_id, branch_id, island_id)` plus the composite FK `(workspace_id, branch_id) → branches(workspace_id, id)` built on the `branches` workspace anchor `unique(workspace_id, id)` — workspace consistency is a database invariant.
+
+Evidence: `database/migrations/2026_06_02_100000_create_branches_table.php`, `2026_06_02_100100_create_branch_user_table.php`, `2026_06_05_100000_add_workspace_id_id_anchor_to_branches_table.php`, `2026_06_05_100500_create_branch_service_areas_table.php`, `app/Domains/Branches/Models/Branch.php`, `app/Domains/Branches/Models/BranchServiceArea.php`, `docs/phases/phase_1/branches.md`.
+
+### Profile tables (Phase 2)
+- `owner_profiles`: 1:1 with `users` (unique FK); contact fields incl. free-text `island`, ID identification (`id_type`, globally-unique `id_number`), payout fields. Sensitive-column logging excluded.
+- `client_profiles`: 1:1 with `users` (unique FK); contact, demographics, free-text `preferred_islands`, rental budget/currency.
+- Master-blueprint deltas (workspace-scoped profiles, `identity_registry`, encrypted/blind-indexed identifiers) are deliberately NOT implemented yet — see the reconciliation decisions.
+
+Evidence: `database/migrations/2026_06_03_100000_create_owner_profiles_table.php`, `2026_06_03_100100_create_client_profiles_table.php`, `app/Domains/Profiles/Models/OwnerProfile.php`, `app/Domains/Profiles/Models/ClientProfile.php`, `docs/phases/phase_2/roles-and-profiles.md`.
+
+### Geography reference tables (Phase 01)
+- `countries`: ISO 3166-1 rows; `iso_code` char(2) unique, optional `iso3_code`. Global — no workspace column.
+- `atolls`: the 19 administrative atolls; optional canonical `code` (`HA`, `HD`, `K`, …). Global.
+- `islands`: belong to an atoll (NOT NULL FK); `unique(atoll_id, name)`, `index(atoll_id, is_active)`; `is_active` retirement flag. Global.
+- `local_areas`: wards/neighbourhoods inside an island; `unique(island_id, name)`. Global.
+- `name_dv`/`island_code` are seeded NULL until an authoritative Dhivehi source exists — never invented.
+
+Evidence: `database/migrations/2026_06_05_100100_create_countries_table.php` … `2026_06_05_100400_create_local_areas_table.php`, `app/Domains/Geography/Models/Island.php`, `database/seeders/GeographySeeder.php`, `docs/phases/phase_01_geography/geography.md`.
+
 ### Other implemented tables
 The migration set also includes app settings, notifications, mail settings/templates/layouts, activity log, pulse, cache/jobs, backups and file-share tables. These are infrastructure or starter domains rather than property-domain entities.
 
@@ -229,14 +326,14 @@ The migration set also includes app settings, notifications, mail settings/templ
 - Composite workspace indexes on `file_items`, equipment and categories.
 - Permission team and morph indexes/pivot primary keys.
 - `conversation_user` unique `(conversation_id,user_id)` and lookup `(user_id,conversation_id)`.
-- PostgreSQL trigram/performance migrations may add search indexes; they must be inspected for exact final schema, but no property-specific migrations were identified in the available migration names.
+- Branches: `unique(workspace_id, slug)`, `unique(workspace_id, name)`, `index(workspace_id, is_active)`, `index(manager_id)`, and the workspace anchor `unique(workspace_id, id)` used by composite foreign keys.
+- `branch_service_areas`: `unique(workspace_id, branch_id, island_id)` and `index(island_id)`; islands/atolls/local areas per their blueprint uniqueness rules.
+- PostgreSQL trigram/performance migrations add search indexes for the starter-kit domains.
 
 ## Property-management relevance
-- **Implemented:** generic users, workspaces/tenants, memberships, workspace roles, files, activity log, chat and demo equipment/category CRUD.
-- **Partially implemented:** workspaces can function as a generic tenant boundary, but the repository does not evidence that they are branches. No branch table or branch foreign key exists in the inspected migrations.
-- **Not implemented:** properties, units, buildings, tenants/leases, rents, payments, invoices, maintenance requests or occupancy tables. The `Equipment` tables are demo assets and should not be interpreted as properties.
-- **Potential mismatch:** comments use `equipment`, `company`, `Workspace`, and “tenant”; none establish a one-company/three-branch business model. A property implementation would require explicit branch/site tables and branch-scoped foreign keys plus branch authorization, not merely assuming three workspaces.
-- **Uncertain:** whether `workspaces.status`, `workspace_user` and membership roles are intended to model branches. The code only proves tenant/membership behavior.
+- **Implemented:** users, workspaces/memberships, workspace roles (Spatie teams), files, activity log, chat, the Branch module (branches, staff assignments, managers), Owner/Client profiles (Phase 2, user-level 1:1), and the normalized geography layer (countries, atolls, islands, local_areas) with branch location coverage (`branch_service_areas`) as the Phase 01 dependency layer.
+- **Not yet implemented:** property registration and property tables, listings, viewings, applications, leases, payments, maintenance and the identity registry — later phases of the master blueprint.
+- **Design deviations tracked in** `docs/phases/phase_01_geography/geography.md` (branch code/phone/email, pivot history columns, Dhivehi names) and `docs/phases/phase_2/roles-and-profiles.md` (user-level profiles vs blueprint workspace profiles).
 
 ## Source references
 - `database/migrations/`

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domains\Branches\Http\Controllers\BranchController;
+use App\Domains\Branches\Http\Controllers\BranchServiceAreaController;
 use App\Domains\Equipment\Http\Controllers\EquipmentController;
 use App\Domains\EquipmentCategory\Http\Controllers\EquipmentCategoryController;
 use App\Domains\Files\Http\Controllers\CompanyFileController;
@@ -223,6 +224,14 @@ Route::middleware('module:branch')->group(function (): void {
     Route::post('/branches/{branch}/staff', [BranchController::class, 'assignStaff'])->whereNumber('branch')->name('branches.staff.store');
     Route::delete('/branches/{branch}/staff/{user}', [BranchController::class, 'removeStaff'])->whereNumber('user')->name('branches.staff.destroy');
     Route::patch('/branches/{branch}/manager', [BranchController::class, 'setManager'])->whereNumber('branch')->name('branches.manager.update');
+
+    // Branch location coverage (Phase 01 geography): which islands a branch
+    // operationally covers. Index is a JSON read for later phases' branch
+    // recommendation; attach/detach follow the staff-assignment access model
+    // (manage branches). Same {branch} binding safety as above.
+    Route::get('/branches/{branch}/service-areas', [BranchServiceAreaController::class, 'index'])->whereNumber('branch')->name('branches.service-areas.index');
+    Route::post('/branches/{branch}/service-areas', [BranchServiceAreaController::class, 'store'])->whereNumber('branch')->name('branches.service-areas.store');
+    Route::delete('/branches/{branch}/service-areas/{island}', [BranchServiceAreaController::class, 'destroy'])->whereNumber('branch')->whereNumber('island')->name('branches.service-areas.destroy');
 });
 
 // Owner Profiles (Phase 2) — the Property Owner identity records. Viewing
