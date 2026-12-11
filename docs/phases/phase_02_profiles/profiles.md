@@ -1,6 +1,6 @@
 # profiles.md — Identity & portal profiles (Phase R1, HOUSING_4_RAAJJE)
 
-**Status:** implemented (branch `phase02-r1-identity-profiles`, test-first checkpoint `ee67594`, final `…`)
+**Status:** implemented (branch `phase02-r1-identity-profiles`, test-first checkpoint `ee67594`, implementation `96b8c0b`, phase log `5cf003e`)
 **Implements:** AD-02 (sensitive data), AD-03 (owner/client profile structure), AD-05 (shared identity registry), AD-07 (deletion & history)
 **Companion:** `PHASE-LOG.md` (evidence + deviations) · `FINAL-INTEGRATED-SCHEMA.md` §2.1.2, §2.2.x, §9, §13 (approved design)
 
