@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useConfirm } from 'primevue/useconfirm';
+import ConfirmDialog from 'primevue/confirmdialog';
 import CommandLayout from '@/Layouts/CommandLayout.vue';
 import CommandDialog from '@/Components/Command/Dialog.vue';
 import Field from '@/Components/Command/Field.vue';
@@ -12,10 +14,14 @@ defineOptions({ layout: CommandLayout });
 
 const { t } = useI18n();
 const { workspaceUrl } = useWorkspace();
+const confirm = useConfirm();
 
 interface OwnerBasic {
     id: number;
     user: { id: number; name: string; email: string };
+    status: string;
+    verified_at: string | null;
+    phone_verified: boolean;
     phone: string | null;
     alt_phone: string | null;
     address: string | null;
@@ -119,11 +125,46 @@ function fmtDate(iso: string | null): string {
     if (!iso) return '—';
     return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 }
+
+// Lifecycle chip colours (Command tokens only).
+function statusColor(status: string): string {
+    if (status === 'active') return 'var(--accent)';
+    if (status === 'suspended') return 'var(--danger, #e5484d)';
+    return 'var(--warning, #f5a524)';
+}
+
+// ── Lifecycle actions (Phase R1): verify / suspend, then soft delete —
+// through the kit's ConfirmDialog (never window.confirm).
+function submitLifecycle(action: 'verify' | 'suspend') {
+    confirm.require({
+        group: 'owner-show',
+        message: t(action === 'verify' ? 'profiles.verify_confirm' : 'profiles.suspend_confirm'),
+        header: t(action === 'verify' ? 'profiles.verify' : 'profiles.suspend'),
+        icon: 'pi pi-exclamation-triangle',
+        acceptLabel: t(action === 'verify' ? 'profiles.verify' : 'profiles.suspend'),
+        rejectLabel: t('profiles.cancel'),
+        accept: () => router.post(workspaceUrl(`/owners/${props.owner.id}/${action}`), {}, { preserveScroll: true }),
+    });
+}
+
+function submitDelete() {
+    confirm.require({
+        group: 'owner-show',
+        message: t('profiles.delete_confirm'),
+        header: t('profiles.delete_profile'),
+        icon: 'pi pi-exclamation-triangle',
+        acceptLabel: t('profiles.delete_profile'),
+        rejectLabel: t('profiles.cancel'),
+        acceptProps: { severity: 'danger' },
+        accept: () => router.delete(workspaceUrl(`/owners/${props.owner.id}`), { preserveScroll: true }),
+    });
+}
 </script>
 
 <template>
     <div>
         <Head :title="owner.user.name" />
+        <ConfirmDialog group="owner-show" />
         <CommandDialog v-model:visible="editOpen" :title="t('profiles.edit_title')" width="520px">
             <form :style="{ display: 'flex', flexDirection: 'column', gap: '12px' }" @submit.prevent="submitEdit">
                 <div :style="{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }">
@@ -197,6 +238,30 @@ function fmtDate(iso: string | null): string {
                     :style="{ textDecoration: 'none' }"
                 >{{ t('profiles.back_to_list') }}</Link>
                 <button
+                    v-if="can_manage && owner.status !== 'active'"
+                    type="button"
+                    :style="{ background: 'var(--accent)', color: 'var(--accent-fg)', border: 'none', padding: '5px 11px', borderRadius: '5px', fontSize: '11.5px', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '5px', cursor: 'pointer', fontFamily: 'inherit' }"
+                    @click="submitLifecycle('verify')"
+                >
+                    {{ t('profiles.verify') }}
+                </button>
+                <button
+                    v-if="can_manage && owner.status === 'active'"
+                    type="button"
+                    :style="{ background: 'transparent', color: 'var(--warning, #f5a524)', border: '1px solid var(--border)', padding: '5px 11px', borderRadius: '5px', fontSize: '11.5px', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '5px', cursor: 'pointer', fontFamily: 'inherit' }"
+                    @click="submitLifecycle('suspend')"
+                >
+                    {{ t('profiles.suspend') }}
+                </button>
+                <button
+                    v-if="can_manage"
+                    type="button"
+                    :style="{ background: 'transparent', color: 'var(--danger, #e5484d)', border: '1px solid var(--border)', padding: '5px 11px', borderRadius: '5px', fontSize: '11.5px', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '5px', cursor: 'pointer', fontFamily: 'inherit' }"
+                    @click="submitDelete"
+                >
+                    {{ t('profiles.delete_profile') }}
+                </button>
+                <button
                     v-if="can_manage"
                     type="button"
                     :style="{ background: 'var(--accent)', color: 'var(--accent-fg)', border: 'none', padding: '5px 11px', borderRadius: '5px', fontSize: '11.5px', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '5px', cursor: 'pointer', fontFamily: 'inherit' }"
@@ -210,11 +275,19 @@ function fmtDate(iso: string | null): string {
         <div :style="{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px' }">
             <div class="cmd-card" :style="{ padding: '14px 16px' }">
                 <h3 :style="sectionTitleStyle">{{ t('profiles.contact_section') }}</h3>
+                <p :style="infoValueStyle">
+                    <span :style="infoLabelStyle">{{ t('profiles.status') }}</span><br>
+                    <span :style="{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12px', color: statusColor(owner.status) }">
+                        <span :style="{ width: '6px', height: '6px', borderRadius: '50%', background: statusColor(owner.status) }" />
+                        {{ t(`profiles.status_${owner.status}`) }}
+                    </span>
+                </p>
                 <p :style="infoValueStyle"><span :style="infoLabelStyle">{{ t('profiles.email') }}</span><br>{{ owner.user.email }}</p>
-                <p :style="infoValueStyle"><span :style="infoLabelStyle">{{ t('profiles.phone') }}</span><br>{{ owner.phone || '—' }}</p>
+                <p :style="infoValueStyle"><span :style="infoLabelStyle">{{ t('profiles.phone') }}</span><br>{{ owner.phone || '—' }} <span v-if="owner.phone_verified" :style="{ color: 'var(--accent)', fontSize: '10.5px' }">✓</span></p>
                 <p :style="infoValueStyle"><span :style="infoLabelStyle">{{ t('profiles.alt_phone') }}</span><br>{{ owner.alt_phone || '—' }}</p>
                 <p :style="infoValueStyle"><span :style="infoLabelStyle">{{ t('profiles.island') }}</span><br>{{ owner.island || '—' }}</p>
                 <p :style="infoValueStyle"><span :style="infoLabelStyle">{{ t('profiles.address') }}</span><br>{{ owner.address || '—' }}</p>
+                <p :style="infoValueStyle"><span :style="infoLabelStyle">{{ t('profiles.verified_at') }}</span><br>{{ fmtDate(owner.verified_at) }}</p>
             </div>
 
             <div class="cmd-card" :style="{ padding: '14px 16px' }">

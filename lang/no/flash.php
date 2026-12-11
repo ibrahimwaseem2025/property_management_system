@@ -100,5 +100,6 @@ return [
         'workspace_role_updated' => 'Satte :email som :role på :name.',
         'not_member' => ':email er ikke medlem av :name.',
         'platform_permission_updated' => 'Plattformtilgang oppdatert.',
+        'has_profiles' => ':name har fortsatt en eier- eller kundeprofil. Suspender eller anonymiser kontoen i stedet for å slette den.',
     ],
 ];

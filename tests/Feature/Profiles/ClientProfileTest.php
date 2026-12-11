@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domains\Geography\Models\Country;
 use App\Domains\Modules\Models\Module;
 use App\Domains\Profiles\Models\ClientProfile;
 use App\Domains\Profiles\Models\OwnerProfile;
@@ -235,7 +236,7 @@ it('lets Staff update a client profile and record the managed-by relationship', 
 
 it('links client nationality to the geography countries table', function () {
     [$client, $profile] = makeClient();
-    $country = \App\Domains\Geography\Models\Country::factory()->create(['iso_code' => 'MV', 'name' => 'Maldives']);
+    $country = Country::factory()->create(['iso_code' => 'MV', 'name' => 'Maldives']);
 
     $this->actingAs($this->admin)
         ->put(workspaceUrl($this->workspace, "/clients/{$profile->id}"), [

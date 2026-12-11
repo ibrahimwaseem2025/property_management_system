@@ -33,6 +33,13 @@ class DatabaseSeeder extends Seeder
             // Phase 01 branch location coverage: each branch covers the
             // island it sits on (needs the geography + branch rows).
             BranchServiceAreaSeeder::class,
+            // Phase R1: the global property-type vocabulary, then the demo
+            // people — staff assignments, hardened owner/client profiles
+            // with encrypted identities (via IdentityVault) and structured
+            // client preferences (needs workspace, roles, geography,
+            // branches + property types).
+            PropertyTypeSeeder::class,
+            ProfileDemoSeeder::class,
             // Demo categories first, then equipment files itself under them
             // (EquipmentSeeder assigns each row an equipment_category_id).
             EquipmentCategorySeeder::class,

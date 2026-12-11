@@ -21,6 +21,8 @@ interface ClientRow {
     id: number | string;
     user: { id: number; name: string; email: string };
     profile_id: number | null;
+    status: string | null;
+    verified_at: string | null;
     phone: string | null;
     nationality: string | null;
     budget: { max_rent_budget: string | null; currency: string } | null;
@@ -85,6 +87,21 @@ const columns: Column<ClientRow>[] = [
 function fmtBudget(row: ClientRow): string {
     if (!row.budget?.max_rent_budget) return '—';
     return `${row.budget.max_rent_budget} ${row.budget.currency}`;
+}
+
+// Lifecycle chip colours (Command tokens only): pending = warning amber,
+// active = accent, blocked = danger, inactive = muted.
+function statusColor(status: string | null): string {
+    if (!status) return 'var(--fg-mute)';
+    if (status === 'active') return 'var(--accent)';
+    if (status === 'blocked') return 'var(--danger, #e5484d)';
+    if (status === 'inactive') return 'var(--fg-mute)';
+    return 'var(--warning, #f5a524)';
+}
+
+function statusLabel(status: string | null): string {
+    if (!status) return t('profiles.no_profile_yet');
+    return t(`profiles.status_${status}`);
 }
 </script>
 
@@ -188,10 +205,10 @@ function fmtBudget(row: ClientRow): string {
 
             <template #cell:status="{ row }">
                 <span
-                    :style="{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '11.5px', color: row.profile_id ? 'var(--accent)' : 'var(--warning, #f5a524)' }"
+                    :style="{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '11.5px', color: statusColor(row.status) }"
                 >
-                    <span :style="{ width: '6px', height: '6px', borderRadius: '50%', background: row.profile_id ? 'var(--accent)' : 'var(--warning, #f5a524)' }" />
-                    {{ row.profile_id ? t('profiles.profile_ready') : t('profiles.no_profile_yet') }}
+                    <span :style="{ width: '6px', height: '6px', borderRadius: '50%', background: statusColor(row.status) }" />
+                    {{ statusLabel(row.status) }}
                 </span>
             </template>
         </CmdDataTable>

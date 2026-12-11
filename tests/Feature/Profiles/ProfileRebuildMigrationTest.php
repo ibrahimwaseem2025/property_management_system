@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domains\Profiles\Services\IdentityVault;
 use App\Domains\Users\Models\User;
 use App\Domains\Workspaces\Models\Workspace;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -59,15 +60,20 @@ it('replays the full upgrade path over legacy rows', function () {
         'created_at' => now(), 'updated_at' => now(),
     ]);
 
-    // Owner B: role held NOWHERE → quarantine (workspace stays NULL).
-    $orphanUser = User::factory()->create();
-    $orphanId = DB::table('owner_profiles')->insertGetId([
-        'user_id' => $orphanUser->id, 'id_type' => 'national_id',
+    // Owner B: role held in wsB only → attributed normally (the quarantined
+    // no-role case has its own test: it must abort finalize with V1).
+    $ownerBUser = User::factory()->create();
+    grantRoleOnWorkspace($ownerBUser, 'Owner', $wsB);
+    $ownerBId = DB::table('owner_profiles')->insertGetId([
+        'user_id' => $ownerBUser->id, 'id_type' => 'national_id',
         'id_number' => 'A9990002', 'payout_method' => 'cash',
         'created_at' => now(), 'updated_at' => now(),
     ]);
 
-    // Client C: single workspace + legacy preferences to parse.
+    // Client C: single workspace + legacy preferences to parse. (Client
+    // profiles never carried identity columns — their registry links are
+    // established through the write-through path, covered by
+    // IdentityRegistryTest / the demo seeder test.)
     $clientUser = User::factory()->create();
     grantRoleOnWorkspace($clientUser, 'Client', $wsA);
     $clientId = DB::table('client_profiles')->insertGetId([
@@ -87,7 +93,7 @@ it('replays the full upgrade path over legacy rows', function () {
         ->and($dualRows->pluck('workspace_id')->sort()->values()->all())
         ->toEqualCanonicalizing([$wsA->id, $wsB->id]);
 
-    expect(DB::table('owner_profiles')->where('id', $orphanId)->value('workspace_id'))->toBeNull()
+    expect(DB::table('owner_profiles')->where('id', $ownerBId)->value('workspace_id'))->toBe($wsB->id)
         ->and(DB::table('client_profiles')->where('id', $clientId)->value('workspace_id'))->toBe($wsA->id);
 
     // ── M7: identity backfill ────────────────────────────────────────────
@@ -101,14 +107,17 @@ it('replays the full upgrade path over legacy rows', function () {
         ->and($registry->id_hash)->toBe($this->vault->blindHash('national_id', 'A012345'))
         ->and($registry->id_number_encrypted)->not->toContain('A012345');
 
-    // Bank fields encrypted in place.
-    expect($firstDual->bank_account_number)->toStartWith('enc:')
-        ->and($this->vault->decrypt($firstDual->bank_account_number))->toBe('7700123456')
-        ->and($firstDual->payout_notes)->toStartWith('enc:');
+    // Bank fields encrypted in place — encrypted-cast format so the model
+    // casts keep reading them transparently.
+    expect($firstDual->bank_account_number)->not->toBe('7700123456')
+        ->and(Illuminate\Support\Facades\Crypt::decryptString($firstDual->bank_account_number))->toBe('7700123456')
+        ->and(Illuminate\Support\Facades\Crypt::decryptString($firstDual->payout_notes))->toBe('Legacy payout note');
 
-    // The quarantined orphan was skipped (no workspace → no registry row).
-    expect(DB::table('owner_profiles')->where('id', $orphanId)->value('identity_registry_id'))->toBeNull()
-        ->and(DB::table('identity_registry')->count())->toBe(1); // only the attributed row
+    // Owner B got its own registry row; the dual-role owner's two rows
+    // each link a registry row of their own workspace (cross-workspace
+    // duplicates allowed by AD-05): 1 (wsA) + 1 (wsB) + 1 (owner B) = 3.
+    expect(DB::table('owner_profiles')->where('id', $ownerBId)->value('identity_registry_id'))->not->toBeNull()
+        ->and(DB::table('identity_registry')->count())->toBe(3);
 
     // ── M8/finalize: legacy columns dropped, workspace NOT NULL ──────────
     expect(Schema::hasColumn('owner_profiles', 'id_number'))->toBeFalse()
@@ -117,10 +126,11 @@ it('replays the full upgrade path over legacy rows', function () {
         ->and(Schema::hasTable('identity_registry'))->toBeTrue();
 
     // NOT NULL enforcement: a raw NULL-workspace insert must fail.
+    $noRoleUser = User::factory()->create();
     expect(fn () => DB::table('owner_profiles')->insert([
-        'workspace_id' => null, 'user_id' => $orphanUser->id, 'status' => 'pending',
+        'workspace_id' => null, 'user_id' => $noRoleUser->id, 'status' => 'pending',
         'payout_method' => 'bank_transfer', 'created_at' => now(), 'updated_at' => now(),
-    ]))->toThrow(Illuminate\Database\QueryException::class);
+    ]))->toThrow(QueryException::class);
 
     // ── M13: preference backfill ─────────────────────────────────────────
     $default = DB::table('client_preferences')->where('client_profile_id', $clientId)->where('is_default', true)->first();

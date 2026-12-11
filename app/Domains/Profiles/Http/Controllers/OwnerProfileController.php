@@ -4,38 +4,44 @@ declare(strict_types=1);
 
 namespace App\Domains\Profiles\Http\Controllers;
 
+use App\Domains\Profiles\Exceptions\InvalidProfileTransition;
+use App\Domains\Profiles\Models\IdentityRegistry;
 use App\Domains\Profiles\Models\OwnerProfile;
+use App\Domains\Profiles\Services\IdentityVault;
+use App\Domains\Profiles\Services\ProfileLifecycle;
 use App\Domains\Users\Models\User;
 use App\Domains\Workspaces\Models\Workspace;
 use App\Http\Controllers\Controller;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\In;
-use Illuminate\Validation\Rules\Unique;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use InvalidArgumentException;
 
 /**
- * Owner Profile management (Phase 2) — the Property Owner identity records.
+ * Owner Profile management (Phase R1) — the Property Owner identity
+ * records, now workspace-scoped (AD-03) with the identity document in the
+ * encrypted registry (AD-05).
  *
- * Access model:
- *  - List / view basic data: `view owner profiles` — or the owner themself
- *    (their own profile page).
- *  - Manage (create for an Owner-role member, edit): `manage owner profiles`
- *    — or the owner themself.
- *  - Sensitive data (ID document + payout details): `view owner sensitive
- *    data` — or the owner themself. Rendered as a dedicated `sensitive`
- *    payload that is simply ABSENT for everyone else, so unpermitted fields
- *    never leave the backend at all (not even masked).
+ * Access model (unchanged permissions, new mechanics):
+ *  - List / view basic data: `view owner profiles` — or the owner themself.
+ *  - Manage (create / edit / verify / suspend / delete): `manage owner
+ *    profiles` — or the owner themself for edits.
+ *  - Sensitive data (identity document + payout details): `view owner
+ *    sensitive data` — or the owner themself. Rendered as a dedicated
+ *    `sensitive` payload that is ABSENT for everyone else; every reveal
+ *    writes a `sensitive_access` audit entry (actor, subject, fields —
+ *    never the values).
  *
- * Profiles are not workspace-scoped rows (they belong to the global user);
- * every route asserts the profile's user is a member of the active workspace
- * (404 otherwise) — the same cross-workspace guard style as the Branch
- * module's assertBelongs.
+ * The ID document never touches this table: edits are written through
+ * IdentityVault (normalise → HMAC → transactional find-or-create), so the
+ * same person who is also a client links the SAME registry row, and a
+ * duplicate document inside the workspace is rejected (BR-16).
  */
 class OwnerProfileController extends Controller
 {
@@ -51,15 +57,16 @@ class OwnerProfileController extends Controller
         $mhrTable = config('permission.table_names.model_has_roles');
 
         // Workspace members holding the Owner role ON THIS WORKSPACE, each
-        // with (or without) their profile. Profile status matters: an
-        // Owner-role member without a profile is exactly what the "create
-        // profile" dialog consumes.
+        // with (or without) their workspace-scoped profile. OwnerProfile is
+        // BelongsToWorkspace — the eager-loaded relation is filtered to the
+        // active workspace automatically; the explicit where keeps the
+        // intent visible for central/admin callers.
         $query = $workspace->users()
             ->whereHas('roles', function (Builder $q) use ($mhrTable, $teamKey, $workspace): void {
                 $q->where('roles.name', 'Owner')
                     ->where("{$mhrTable}.{$teamKey}", $workspace->id);
             })
-            ->with('ownerProfile:id,user_id,phone,island,created_at')
+            ->with(['ownerProfiles' => fn ($q) => $q->where('workspace_id', $workspace->id)])
             ->when($request->string('q')->toString(), function (Builder $q, string $search): void {
                 $op = DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
                 $like = '%'.addcslashes($search, '%_\\').'%';
@@ -74,7 +81,7 @@ class OwnerProfileController extends Controller
 
         $owners = $query->paginate(self::PER_PAGE)
             ->withQueryString()
-            ->through(fn (User $user): array => $this->row($user));
+            ->through(fn (User $user): array => $this->row($user, $workspace));
 
         return Inertia::render('Profiles/Owners/Index', [
             'owners' => $owners,
@@ -86,15 +93,17 @@ class OwnerProfileController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $workspace = $this->currentTenant($request);
-        abort_unless($request->user()->can('manage owner profiles'), 403);
+        $user = $request->user();
+        abort_unless($user->can('manage owner profiles'), 403);
 
         $teamKey = config('permission.column_names.team_foreign_key');
         $mhrTable = config('permission.table_names.model_has_roles');
 
         $data = $request->validate([
-            // The target must be a member of THIS workspace holding the Owner
-            // role — a profile never attaches to a foreign user or to a
-            // member who isn't actually an owner of this workspace.
+            // The target must be a member of THIS workspace holding the
+            // Owner role — and must not already hold a profile here
+            // (UNIQUE(workspace_id, user_id); soft-deleted rows keep their
+            // place until restored).
             'user_id' => [
                 'required', 'integer',
                 function (string $attribute, mixed $value, \Closure $fail) use ($workspace, $mhrTable, $teamKey): void {
@@ -109,15 +118,19 @@ class OwnerProfileController extends Controller
                         $fail(__('profiles.owner.store_requires_owner_role'));
                     }
                 },
-                Rule::unique('owner_profiles', 'user_id'),
+                Rule::unique('owner_profiles', 'user_id')->where('workspace_id', $workspace->id),
             ],
-            ...$this->fieldRules(null),
+            ...$this->fieldRules(),
         ]);
 
         $profile = OwnerProfile::create([
             'user_id' => (int) $data['user_id'],
+            'workspace_id' => $workspace->id,
             ...collect($data)->except('user_id')->all(),
         ]);
+
+        // Identity document → encrypted registry (write-through).
+        $this->syncIdentity($request, $profile, $data);
 
         return redirect()
             ->route('workspace.owners.show', ['workspace' => $workspace->slug, 'ownerProfile' => $profile->id])
@@ -129,14 +142,29 @@ class OwnerProfileController extends Controller
         $workspace = $this->currentTenant($request);
         $user = $request->user();
 
-        $this->assertMember($ownerProfile, $workspace);
+        // Workspace-scoped row: a profile of another workspace 404s here.
+        $this->assertInWorkspace($ownerProfile, $workspace);
 
         $isSelf = $user->id === $ownerProfile->user_id;
         abort_unless($isSelf || $user->can('view owner profiles'), 403);
 
         $canViewSensitive = $isSelf || $user->can('view owner sensitive data');
 
-        $ownerProfile->load('user:id,first_name,last_name,email');
+        $ownerProfile->load(['user:id,first_name,last_name,email', 'identityRegistry.issuingCountry:id,iso_code,name']);
+
+        // Every reveal is audited — actor + subject + fields, never values.
+        if ($canViewSensitive) {
+            activity('sensitive_access')
+                ->performedOn($ownerProfile)
+                ->event('sensitive_access')
+                ->withProperties([
+                    'fields' => $ownerProfile->identityRegistry !== null
+                        ? 'identity_document,payout_details'
+                        : 'payout_details',
+                    'workspace_id' => $workspace->id,
+                ])
+                ->log('Owner sensitive data revealed');
+        }
 
         return Inertia::render('Profiles/Owners/Show', [
             'owner' => $this->basicPayload($ownerProfile),
@@ -154,28 +182,134 @@ class OwnerProfileController extends Controller
         $workspace = $this->currentTenant($request);
         $user = $request->user();
 
-        $this->assertMember($ownerProfile, $workspace);
+        $this->assertInWorkspace($ownerProfile, $workspace);
 
         $isSelf = $user->id === $ownerProfile->user_id;
         abort_unless($isSelf || $user->can('manage owner profiles'), 403);
 
-        $data = $request->validate($this->fieldRules($ownerProfile));
+        $data = $request->validate($this->fieldRules());
 
-        $ownerProfile->update($data);
+        $ownerProfile->update(collect($data)->except(['id_type', 'id_number', 'id_expiry_date'])->all());
+
+        // Identity document → encrypted registry (write-through, BR-16).
+        $this->syncIdentity($request, $ownerProfile, $data);
 
         return back()->with('success', __('profiles.owner.updated'));
     }
 
-    // ── Internals ────────────────────────────────────────────────────────────
+    public function verify(Request $request, OwnerProfile $ownerProfile): RedirectResponse
+    {
+        $workspace = $this->currentTenant($request);
+        abort_unless($request->user()->can('manage owner profiles'), 403);
+        $this->assertInWorkspace($ownerProfile, $workspace);
+
+        try {
+            app(ProfileLifecycle::class)->verifyOwner($ownerProfile, $request->user());
+        } catch (InvalidProfileTransition $e) {
+            throw ValidationException::withMessages(['status' => $e->getMessage()]);
+        }
+
+        return back()->with('success', __('profiles.owner.verified'));
+    }
+
+    public function suspend(Request $request, OwnerProfile $ownerProfile): RedirectResponse
+    {
+        $workspace = $this->currentTenant($request);
+        abort_unless($request->user()->can('manage owner profiles'), 403);
+        $this->assertInWorkspace($ownerProfile, $workspace);
+
+        $data = $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
+
+        try {
+            app(ProfileLifecycle::class)->suspendOwner($ownerProfile, $data['reason'] ?? null);
+        } catch (InvalidProfileTransition $e) {
+            throw ValidationException::withMessages(['status' => $e->getMessage()]);
+        }
+
+        return back()->with('success', __('profiles.owner.suspended'));
+    }
+
+    public function destroy(Request $request, OwnerProfile $ownerProfile): RedirectResponse
+    {
+        $workspace = $this->currentTenant($request);
+        abort_unless($request->user()->can('manage owner profiles'), 403);
+        $this->assertInWorkspace($ownerProfile, $workspace);
+
+        // AD-07: the row is soft-deleted (history preserved); restore is
+        // manual and re-creating for the same user is blocked by
+        // UNIQUE(workspace_id, user_id) until then.
+        $ownerProfile->delete();
+
+        activity('owner_profile')
+            ->performedOn($ownerProfile)
+            ->event('soft_deleted')
+            ->log('Owner profile deleted (soft)');
+
+        return redirect()
+            ->route('workspace.owners.index', ['workspace' => $workspace->slug])
+            ->with('success', __('profiles.owner.deleted'));
+    }
+
+    // ── Internals ────────────────────────────────────────────────────────
+
+    /**
+     * Identity write-through: normalise → duplicate check (BR-16) →
+     * transactional find-or-create → link. Blank input leaves the identity
+     * untouched; a number already registered to a DIFFERENT profile in this
+     * workspace is a validation error.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function syncIdentity(Request $request, OwnerProfile $profile, array $data): void
+    {
+        $raw = $data['id_number'] ?? null;
+
+        if (! is_string($raw) || trim($raw) === '') {
+            return;
+        }
+
+        $vault = app(IdentityVault::class);
+        $documentType = is_string($data['id_type'] ?? null) && $data['id_type'] !== ''
+            ? $data['id_type']
+            : 'national_id';
+
+        try {
+            $normalised = $vault->normalise($raw);
+        } catch (InvalidArgumentException) {
+            throw ValidationException::withMessages(['id_number' => __('profiles.owner.id_number_invalid')]);
+        }
+
+        $hash = $vault->blindHash($documentType, $normalised);
+
+        $existing = IdentityRegistry::query()
+            ->where('workspace_id', $profile->workspace_id)
+            ->where('document_type', $documentType)
+            ->where('id_hash', $hash)
+            ->first();
+
+        if ($existing !== null && $existing->id !== $profile->identity_registry_id) {
+            throw ValidationException::withMessages(['id_number' => __('profiles.owner.id_number_taken')]);
+        }
+
+        $registry = $vault->findOrCreate(
+            $profile->workspace_id,
+            $documentType,
+            $raw,
+            ['expires_at' => $data['id_expiry_date'] ?? null],
+            $request->user()->id,
+        );
+
+        $profile->linkIdentity($registry);
+    }
 
     /**
      * Shared field rules for store + update. Everything is nullable so a
      * partial edit never wipes untouched fields; store defaults the enums
      * (id_type / payout_method) at the DB level when not provided.
      *
-     * @return array<string, array<int, In|Unique|string>>
+     * @return array<string, array<int, In|string>>
      */
-    private function fieldRules(?OwnerProfile $profile): array
+    private function fieldRules(): array
     {
         return [
             'phone' => ['nullable', 'string', 'max:30'],
@@ -183,10 +317,7 @@ class OwnerProfileController extends Controller
             'address' => ['nullable', 'string', 'max:255'],
             'island' => ['nullable', 'string', 'max:120'],
             'id_type' => ['nullable', Rule::in(['national_id', 'passport'])],
-            'id_number' => [
-                'nullable', 'string', 'max:60',
-                Rule::unique('owner_profiles', 'id_number')->ignore($profile?->getKey()),
-            ],
+            'id_number' => ['nullable', 'string', 'max:60'],
             'id_expiry_date' => ['nullable', 'date'],
             'payout_method' => ['nullable', Rule::in(['bank_transfer', 'cash'])],
             'bank_name' => ['nullable', 'string', 'max:120'],
@@ -197,13 +328,15 @@ class OwnerProfileController extends Controller
     }
 
     /**
-     * One index row: user identity + the profile's non-sensitive summary.
+     * One index row: user identity + the workspace profile's non-sensitive
+     * summary (with lifecycle status).
      *
      * @return array<string, mixed>
      */
-    private function row(User $user): array
+    private function row(User $user, Workspace $workspace): array
     {
-        $profile = $user->ownerProfile;
+        $profile = $user->ownerProfiles
+            ->firstWhere('workspace_id', $workspace->id);
 
         return [
             // DataTable rows key on `id`; profile-less owners fall back to a
@@ -215,6 +348,8 @@ class OwnerProfileController extends Controller
                 'email' => $user->email,
             ],
             'profile_id' => $profile?->id,
+            'status' => $profile?->status->value,
+            'verified_at' => $profile?->verified_at?->toIso8601String(),
             'phone' => $profile?->phone,
             'island' => $profile?->island,
             'created_at' => $profile?->created_at?->toIso8601String(),
@@ -235,6 +370,9 @@ class OwnerProfileController extends Controller
                 'name' => $profile->user->fullName(),
                 'email' => $profile->user->email,
             ],
+            'status' => $profile->status->value,
+            'verified_at' => $profile->verified_at?->toIso8601String(),
+            'phone_verified' => $profile->phone_verified_at !== null,
             'phone' => $profile->phone,
             'alt_phone' => $profile->alt_phone,
             'address' => $profile->address,
@@ -244,20 +382,20 @@ class OwnerProfileController extends Controller
     }
 
     /**
-     * The sensitive payload — ID document + payout details. Built fresh on
-     * every permitted request; never cached client-side beyond the page.
+     * The sensitive payload — identity document (decrypted through the
+     * vault; the reveal is audited by show()) + payout details (encrypted
+     * casts decrypt transparently). Built fresh on every permitted request.
      *
      * @return array<string, mixed>
      */
     private function sensitivePayload(OwnerProfile $profile): array
     {
-        /** @var Carbon|null $expiry */
-        $expiry = $profile->id_expiry_date;
+        $registry = $profile->identityRegistry;
 
         return [
-            'id_type' => $profile->id_type,
-            'id_number' => $profile->id_number,
-            'id_expiry_date' => $expiry?->toDateString(),
+            'id_type' => $registry?->document_type,
+            'id_number' => $registry?->id_number,
+            'id_expiry_date' => $registry?->expires_at?->toDateString(),
             'payout_method' => $profile->payout_method,
             'bank_name' => $profile->bank_name,
             'bank_account_number' => $profile->bank_account_number,
@@ -267,12 +405,12 @@ class OwnerProfileController extends Controller
     }
 
     /**
-     * A profile is only reachable through a workspace whose member list
-     * contains its user — a foreign workspace gets a 404, never a leak.
+     * Workspace scoping is a column on the row now: a foreign workspace
+     * gets a 404, never a leak — no membership query involved.
      */
-    private function assertMember(OwnerProfile $profile, Workspace $workspace): void
+    private function assertInWorkspace(OwnerProfile $profile, Workspace $workspace): void
     {
-        abort_unless($profile->user->belongsToWorkspace($workspace), 404);
+        abort_unless($profile->workspace_id === $workspace->id, 404);
     }
 
     private function currentTenant(Request $request): Workspace

@@ -82,17 +82,21 @@ class CreateNewUser implements CreatesNewUsers
         // zero-workspace create_own user to `workspaces.onboarding.show`, where
         // they name and create their own space. join_default auto-joins the
         // shared default workspace below.
+        $attachedWorkspace = null;
         if (! (config('workspaces.enabled') && config('workspaces.registration_mode') === 'create_own')) {
-            $this->attachToDefaultWorkspace($user, $roleOverride ?? $settings->default_role ?? 'User');
+            $attachedWorkspace = $this->attachToDefaultWorkspace($user, $roleOverride ?? $settings->default_role ?? 'User');
         }
 
         // An owner / client gets their (empty) profile row immediately so the
         // profile page renders from first login; they fill it in themselves.
-        // firstOrCreate keeps this idempotent for any retry path.
-        if ($roleOverride === 'Owner') {
-            OwnerProfile::firstOrCreate(['user_id' => $user->id]);
-        } elseif ($roleOverride === 'Client') {
-            ClientProfile::firstOrCreate(['user_id' => $user->id]);
+        // Phase R1: profiles are workspace-scoped rows (UNIQUE(workspace_id,
+        // user_id)), so the profile is created only when a workspace was
+        // actually attached — stamped with that workspace. firstOrCreate
+        // keeps this idempotent for any retry path.
+        if ($roleOverride === 'Owner' && $attachedWorkspace !== null) {
+            OwnerProfile::firstOrCreate(['workspace_id' => $attachedWorkspace->id, 'user_id' => $user->id]);
+        } elseif ($roleOverride === 'Client' && $attachedWorkspace !== null) {
+            ClientProfile::firstOrCreate(['workspace_id' => $attachedWorkspace->id, 'user_id' => $user->id]);
         }
 
         return $user;
@@ -107,7 +111,7 @@ class CreateNewUser implements CreatesNewUsers
      * user would land on the picker with nowhere to go until an admin attaches
      * them, which is worth surfacing.
      */
-    private function attachToDefaultWorkspace(User $user, string $defaultRole): void
+    private function attachToDefaultWorkspace(User $user, string $defaultRole): ?Workspace
     {
         $slug = config('workspaces.default_workspace_slug', 'default');
 
@@ -119,7 +123,7 @@ class CreateNewUser implements CreatesNewUsers
                 'user_id' => $user->id,
             ]);
 
-            return;
+            return null;
         }
 
         // Fall back to 'User' if the configured default role isn't one we
@@ -135,5 +139,7 @@ class CreateNewUser implements CreatesNewUsers
         } catch (RoleDoesNotExist) {
             $user->workspaces()->syncWithoutDetaching([$workspace->id]);
         }
+
+        return $workspace;
     }
 }

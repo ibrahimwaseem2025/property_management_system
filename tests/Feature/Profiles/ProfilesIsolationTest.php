@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Domains\Branches\Models\Branch;
 use App\Domains\Profiles\Models\ClientPreference;
 use App\Domains\Profiles\Models\ClientProfile;
-use App\Domains\Profiles\Models\IdentityRegistry;
 use App\Domains\Profiles\Models\OwnerProfile;
 use App\Domains\Profiles\Services\IdentityVault;
 use App\Domains\Users\Models\User;

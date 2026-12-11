@@ -100,5 +100,6 @@ return [
         'workspace_role_updated' => 'Set :email as :role on :name.',
         'not_member' => ':email is not a member of :name.',
         'platform_permission_updated' => 'Platform access updated.',
+        'has_profiles' => ':name still holds an owner or client profile. Suspend or anonymise the account instead of deleting it.',
     ],
 ];

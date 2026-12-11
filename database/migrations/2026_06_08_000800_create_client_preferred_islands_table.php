@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * Client preferred island — the preferred-location pivot (master
+ * blueprint §6.5; delivers the approved client_preferred_locations part
+ * 1). Pure pivot on the client profile: composite PK, CASCADE both
+ * ways, and the reverse-lookup index the R4 matching engine needs.
+ */
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('client_preferred_islands', function (Blueprint $table): void {
+            $table->unsignedBigInteger('client_profile_id');
+            $table->foreignId('island_id');
+            $table->timestamp('created_at')->nullable();
+
+            $table->primary(['client_profile_id', 'island_id']);
+            $table->foreign('client_profile_id')->references('id')->on('client_profiles')->cascadeOnDelete();
+            $table->foreign('island_id')->references('id')->on('islands')->cascadeOnDelete();
+            // Reverse lookup ("which clients prefer this island?").
+            $table->index('island_id');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('client_preferred_islands');
+    }
+};

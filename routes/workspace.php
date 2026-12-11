@@ -234,12 +234,16 @@ Route::middleware('module:branch')->group(function (): void {
     Route::delete('/branches/{branch}/service-areas/{island}', [BranchServiceAreaController::class, 'destroy'])->whereNumber('branch')->whereNumber('island')->name('branches.service-areas.destroy');
 });
 
-// Owner Profiles (Phase 2) — the Property Owner identity records. Viewing
-// needs `view owner profiles`; creating/editing needs `manage owner profiles`
-// or self-ownership; the sensitive ID/payout payload never leaves the
-// backend without `view owner sensitive data`. Route-model binding resolves
-// under the active workspace; the controller additionally asserts the
-// profile's user is a member of this workspace (404 otherwise).
+// Owner Profiles (Phase R1) — the Property Owner identity records,
+// workspace-scoped (AD-03) with the identity document in the encrypted
+// registry (AD-05). Viewing needs `view owner profiles`; creating/editing
+// needs `manage owner profiles` or self-ownership; lifecycle transitions
+// (verify/suspend) and soft delete are manage-permission actions through
+// the ProfileLifecycle service. The sensitive ID/payout payload never
+// leaves the backend without `view owner sensitive data`, and every reveal
+// writes a `sensitive_access` audit entry. Route-model binding resolves
+// under the active workspace; the controller 404s any other workspace's
+// profile by its own workspace_id.
 Route::middleware('module:owner_profile')->group(function (): void {
     Route::get('/owners', [OwnerProfileController::class, 'index'])->name('owners.index');
     Route::post('/owners', [OwnerProfileController::class, 'store'])->name('owners.store');
@@ -247,11 +251,18 @@ Route::middleware('module:owner_profile')->group(function (): void {
         ->whereNumber('ownerProfile')->name('owners.show');
     Route::put('/owners/{ownerProfile}', [OwnerProfileController::class, 'update'])
         ->whereNumber('ownerProfile')->name('owners.update');
+    Route::post('/owners/{ownerProfile}/verify', [OwnerProfileController::class, 'verify'])
+        ->whereNumber('ownerProfile')->name('owners.verify');
+    Route::post('/owners/{ownerProfile}/suspend', [OwnerProfileController::class, 'suspend'])
+        ->whereNumber('ownerProfile')->name('owners.suspend');
+    Route::delete('/owners/{ownerProfile}', [OwnerProfileController::class, 'destroy'])
+        ->whereNumber('ownerProfile')->name('owners.destroy');
 });
 
-// Client Profiles (Phase 2) — the Client / Tenant rental records. Same shape
-// as owners; `manage client profiles` is the front-desk intake permission
-// (Receptionist + Staff hold it).
+// Client Profiles (Phase R1) — the Client / Tenant rental records. Same
+// shape as owners; `manage client profiles` is the front-desk intake
+// permission (Receptionist + Staff hold it). verify/block drive the
+// lifecycle; creation/update provision the default preference row.
 Route::middleware('module:client_profile')->group(function (): void {
     Route::get('/clients', [ClientProfileController::class, 'index'])->name('clients.index');
     Route::post('/clients', [ClientProfileController::class, 'store'])->name('clients.store');
@@ -259,6 +270,12 @@ Route::middleware('module:client_profile')->group(function (): void {
         ->whereNumber('clientProfile')->name('clients.show');
     Route::put('/clients/{clientProfile}', [ClientProfileController::class, 'update'])
         ->whereNumber('clientProfile')->name('clients.update');
+    Route::post('/clients/{clientProfile}/verify', [ClientProfileController::class, 'verify'])
+        ->whereNumber('clientProfile')->name('clients.verify');
+    Route::post('/clients/{clientProfile}/block', [ClientProfileController::class, 'block'])
+        ->whereNumber('clientProfile')->name('clients.block');
+    Route::delete('/clients/{clientProfile}', [ClientProfileController::class, 'destroy'])
+        ->whereNumber('clientProfile')->name('clients.destroy');
 });
 
 // Workspace-Admin — manage the members of the active workspace. `role:Admin`

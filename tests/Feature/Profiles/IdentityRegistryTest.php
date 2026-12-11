@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Domains\Geography\Models\Country;
+use App\Domains\Profiles\Models\ClientProfile;
 use App\Domains\Profiles\Models\IdentityRegistry;
 use App\Domains\Profiles\Models\OwnerProfile;
 use App\Domains\Profiles\Services\IdentityVault;
@@ -27,13 +29,13 @@ beforeEach(function () {
 // ── Normalisation ────────────────────────────────────────────────────────────
 
 it('normalises document numbers: trim, uppercase, strip non-alphanumerics', function () {
-    expect($this->vault->normalise("  a-012/345  "))->toBe('A012345')
+    expect($this->vault->normalise('  a-012/345  '))->toBe('A012345')
         ->and($this->vault->normalise('p 77 ab c'))->toBe('P77ABC');
 });
 
 it('rejects an empty document number after normalisation', function () {
-    expect(fn () => $this->vault->normalise('   '))->toThrow(InvalidArgumentException::class)
-        ->and(fn () => $this->vault->normalise('///---'))->toThrow(InvalidArgumentException::class);
+    expect(fn () => $this->vault->normalise('   '))->toThrow(InvalidArgumentException::class);
+    expect(fn () => $this->vault->normalise('///---'))->toThrow(InvalidArgumentException::class);
 });
 
 // ── Encryption at rest ───────────────────────────────────────────────────────
@@ -66,10 +68,11 @@ it('uses a dedicated key that is not the application key', function () {
 
     expect($ciphertext)->toStartWith('enc:')
         ->and($this->vault->isEncrypted($ciphertext))->toBeTrue()
-        ->and($this->vault->isEncrypted('A012345'))->toBeFalse()
-        // Dedicated-key check: decrypting with a different derived key fails
-        // rather than returning garbage.
-        ->and(fn () => $this->vault->decrypt('enc:v1:Zm9v')).toThrow(RuntimeException::class);
+        ->and($this->vault->isEncrypted('A012345'))->toBeFalse();
+
+    // Dedicated-key check: decrypting with a different derived key fails
+    // rather than returning garbage.
+    expect(fn () => $this->vault->decrypt('enc:v1:Zm9v'))->toThrow(RuntimeException::class);
 });
 
 // ── Blind index ──────────────────────────────────────────────────────────────
@@ -147,7 +150,7 @@ it('allows one identity row to be referenced by owner and client profiles in the
     $registry = $this->vault->findOrCreate($this->workspace->id, 'national_id', 'A012345');
 
     $ownerProfile = OwnerProfile::factory()->create(['workspace_id' => $this->workspace->id]);
-    $clientProfile = \App\Domains\Profiles\Models\ClientProfile::factory()->create(['workspace_id' => $this->workspace->id]);
+    $clientProfile = ClientProfile::factory()->create(['workspace_id' => $this->workspace->id]);
 
     $ownerProfile->linkIdentity($registry);
     $clientProfile->linkIdentity($registry);
@@ -202,7 +205,7 @@ it('exposes a masked number accessor in the A••••••45 shape', functi
 });
 
 it('records the issuing country reference', function () {
-    $country = \App\Domains\Geography\Models\Country::factory()->create(['iso_code' => 'MV', 'name' => 'Maldives']);
+    $country = Country::factory()->create(['iso_code' => 'MV', 'name' => 'Maldives']);
 
     $registry = $this->vault->findOrCreate($this->workspace->id, 'passport', 'P7733445', [
         'issuing_country_id' => $country->id,

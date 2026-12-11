@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domains\Branches\Models\Branch;
 use App\Domains\Modules\Models\Module;
 use App\Domains\Operations\Models\Activity;
 use App\Domains\Profiles\Models\OwnerProfile;
@@ -103,6 +104,8 @@ it('shows an owner without a profile in the list so an admin can create one', fu
 it('lists only the active workspace\'s profiles for a multi-workspace owner', function () {
     // The same user holds an Owner profile in TWO workspaces (AD-03).
     [$owner, $profile] = makeOwner();
+    // The owner also holds the Owner role on the other workspace (AD-03).
+    joinWorkspace($owner, $this->other, 'Owner');
     $secondProfile = OwnerProfile::factory()->for($owner)->create([
         'workspace_id' => $this->other->id,
     ]);
@@ -205,7 +208,9 @@ it('allows the same user to hold profiles in two workspaces (AD-03)', function (
         ->post(workspaceUrl($this->workspace, '/owners'), ['user_id' => $owner->id])
         ->assertSessionHasErrors('user_id'); // second profile in THIS workspace rejected
 
-    // But the other workspace's admin can create one there.
+    // But the other workspace's admin can create one there once the user
+    // holds the Owner role on that workspace too.
+    joinWorkspace($owner, $this->other, 'Owner');
     $otherAdmin = User::factory()->create();
     joinWorkspace($otherAdmin, $this->other, 'Admin');
 
@@ -522,7 +527,7 @@ it('enforces UNIQUE(workspace_id, user_id) at the database level', function () {
 it('rejects a branch reference from another workspace (composite FK)', function () {
     [$owner, $profile] = makeOwner();
 
-    $foreignBranch = \App\Domains\Branches\Models\Branch::factory()->create([
+    $foreignBranch = Branch::factory()->create([
         'workspace_id' => $this->other->id,
     ]);
 

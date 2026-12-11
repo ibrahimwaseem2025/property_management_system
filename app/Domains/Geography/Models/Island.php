@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Domains\Geography\Models;
 
+use App\Domains\Profiles\Models\ClientProfile;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
@@ -69,6 +71,22 @@ class Island extends Model
     public function localAreas(): HasMany
     {
         return $this->hasMany(LocalArea::class);
+    }
+
+    /**
+     * Client profiles preferring this island (client_preferred_islands
+     * pivot; reverse lookup for the R4 matching engine).
+     *
+     * @return BelongsToMany<ClientProfile, $this>
+     */
+    public function clientProfiles(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            ClientProfile::class,
+            'client_preferred_islands',
+            'island_id',
+            'client_profile_id',
+        );
     }
 
     /**

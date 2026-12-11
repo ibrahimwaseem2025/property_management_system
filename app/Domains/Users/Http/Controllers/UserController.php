@@ -798,6 +798,19 @@ class UserController extends Controller
             return back()->with('error', 'You cannot delete your own account.');
         }
 
+        // Phase R1: profile user FKs are RESTRICT — owner/client profiles
+        // (and the history referencing them) outlive account changes. A user
+        // who still holds a profile must be banned/suspended instead of
+        // deleted; surface that as a friendly error rather than a 500.
+        $hasProfiles = $user->ownerProfiles()->exists() || $user->clientProfiles()->exists();
+
+        if ($hasProfiles) {
+            return back()->with('error', __(
+                'flash.users.has_profiles',
+                ['name' => $user->fullName()],
+            ));
+        }
+
         $email = $user->email;
         // Snapshot the audit facts BEFORE delete(): after the row is gone,
         // `isSuperAdmin()` reads a stripped attribute set (always false) and

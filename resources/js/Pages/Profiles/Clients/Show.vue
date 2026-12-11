@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useConfirm } from 'primevue/useconfirm';
+import ConfirmDialog from 'primevue/confirmdialog';
 import CommandLayout from '@/Layouts/CommandLayout.vue';
 import CommandDialog from '@/Components/Command/Dialog.vue';
 import Field from '@/Components/Command/Field.vue';
@@ -12,10 +14,16 @@ defineOptions({ layout: CommandLayout });
 
 const { t } = useI18n();
 const { workspaceUrl } = useWorkspace();
+const confirm = useConfirm();
 
 interface ClientDetails {
     id: number;
     user: { id: number; name: string; email: string };
+    status: string;
+    verified_at: string | null;
+    phone_verified: boolean;
+    managed_by: string | null;
+    identity: { document_type: string; masked_number: string } | null;
     phone: string | null;
     alt_phone: string | null;
     date_of_birth: string | null;
@@ -96,11 +104,33 @@ function furnishedLabel(value: string): string {
     if (value === 'unfurnished') return t('profiles.unfurnished');
     return t('profiles.furnished_any');
 }
+
+// Lifecycle chip colours (Command tokens only).
+function statusColor(status: string): string {
+    if (status === 'active') return 'var(--accent)';
+    if (status === 'blocked') return 'var(--danger, #e5484d)';
+    if (status === 'inactive') return 'var(--fg-mute)';
+    return 'var(--warning, #f5a524)';
+}
+
+// ── Lifecycle actions (Phase R1): verify / block — via ConfirmDialog.
+function submitLifecycle(action: 'verify' | 'block') {
+    confirm.require({
+        group: 'client-show',
+        message: t(action === 'verify' ? 'profiles.verify_confirm' : 'profiles.block_confirm'),
+        header: t(action === 'verify' ? 'profiles.verify' : 'profiles.block'),
+        icon: 'pi pi-exclamation-triangle',
+        acceptLabel: t(action === 'verify' ? 'profiles.verify' : 'profiles.block'),
+        rejectLabel: t('profiles.cancel'),
+        accept: () => router.post(workspaceUrl(`/clients/${props.client.id}/${action}`), {}, { preserveScroll: true }),
+    });
+}
 </script>
 
 <template>
     <div>
         <Head :title="client.user.name" />
+        <ConfirmDialog group="client-show" />
         <CommandDialog v-model:visible="editOpen" :title="t('profiles.edit_title_client')" width="520px">
             <form :style="{ display: 'flex', flexDirection: 'column', gap: '12px' }" @submit.prevent="submitEdit">
                 <div :style="{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }">
@@ -152,6 +182,22 @@ function furnishedLabel(value: string): string {
                     :style="{ textDecoration: 'none' }"
                 >{{ t('profiles.back_to_list') }}</Link>
                 <button
+                    v-if="can_manage && client.status !== 'active'"
+                    type="button"
+                    :style="{ background: 'var(--accent)', color: 'var(--accent-fg)', border: 'none', padding: '5px 11px', borderRadius: '5px', fontSize: '11.5px', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '5px', cursor: 'pointer', fontFamily: 'inherit' }"
+                    @click="submitLifecycle('verify')"
+                >
+                    {{ t('profiles.verify') }}
+                </button>
+                <button
+                    v-if="can_manage && client.status === 'active'"
+                    type="button"
+                    :style="{ background: 'transparent', color: 'var(--danger, #e5484d)', border: '1px solid var(--border)', padding: '5px 11px', borderRadius: '5px', fontSize: '11.5px', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '5px', cursor: 'pointer', fontFamily: 'inherit' }"
+                    @click="submitLifecycle('block')"
+                >
+                    {{ t('profiles.block') }}
+                </button>
+                <button
                     v-if="can_manage"
                     type="button"
                     :style="{ background: 'var(--accent)', color: 'var(--accent-fg)', border: 'none', padding: '5px 11px', borderRadius: '5px', fontSize: '11.5px', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '5px', cursor: 'pointer', fontFamily: 'inherit' }"
@@ -165,10 +211,19 @@ function furnishedLabel(value: string): string {
         <div :style="{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px' }">
             <div class="cmd-card" :style="{ padding: '14px 16px' }">
                 <h3 :style="sectionTitleStyle">{{ t('profiles.contact_section') }}</h3>
+                <p :style="infoValueStyle">
+                    <span :style="infoLabelStyle">{{ t('profiles.status') }}</span><br>
+                    <span :style="{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12px', color: statusColor(client.status) }">
+                        <span :style="{ width: '6px', height: '6px', borderRadius: '50%', background: statusColor(client.status) }" />
+                        {{ t(`profiles.status_${client.status}`) }}
+                    </span>
+                </p>
                 <p :style="infoValueStyle"><span :style="infoLabelStyle">{{ t('profiles.email') }}</span><br>{{ client.user.email }}</p>
-                <p :style="infoValueStyle"><span :style="infoLabelStyle">{{ t('profiles.phone') }}</span><br>{{ client.phone || '—' }}</p>
+                <p :style="infoValueStyle"><span :style="infoLabelStyle">{{ t('profiles.phone') }}</span><br>{{ client.phone || '—' }} <span v-if="client.phone_verified" :style="{ color: 'var(--accent)', fontSize: '10.5px' }">✓</span></p>
                 <p :style="infoValueStyle"><span :style="infoLabelStyle">{{ t('profiles.alt_phone') }}</span><br>{{ client.alt_phone || '—' }}</p>
                 <p :style="infoValueStyle"><span :style="infoLabelStyle">{{ t('profiles.date_of_birth') }}</span><br>{{ fmtDate(client.date_of_birth) }}</p>
+                <p :style="infoValueStyle"><span :style="infoLabelStyle">{{ t('profiles.managed_by') }}</span><br>{{ client.managed_by || '—' }}</p>
+                <p :style="infoValueStyle"><span :style="infoLabelStyle">{{ t('profiles.verified_at') }}</span><br>{{ fmtDate(client.verified_at) }}</p>
             </div>
 
             <div class="cmd-card" :style="{ padding: '14px 16px' }">
@@ -180,6 +235,21 @@ function furnishedLabel(value: string): string {
                 <p :style="infoValueStyle"><span :style="infoLabelStyle">{{ t('profiles.bedrooms_range') }}</span><br>{{ client.min_bedrooms ?? '—' }} – {{ client.max_bedrooms ?? '—' }}</p>
                 <p :style="infoValueStyle"><span :style="infoLabelStyle">{{ t('profiles.preferred_islands') }}</span><br>{{ client.preferred_islands || '—' }}</p>
                 <p :style="infoValueStyle"><span :style="infoLabelStyle">{{ t('profiles.notes') }}</span><br>{{ client.notes || '—' }}</p>
+            </div>
+
+            <div class="cmd-card" :style="{ padding: '14px 16px' }">
+                <h3 :style="sectionTitleStyle">{{ t('profiles.identity_section') }}</h3>
+                <p :style="infoValueStyle">
+                    <span :style="infoLabelStyle">{{ t('profiles.identity_masked') }}</span><br>
+                    <span v-if="client.identity" class="cmd-mono">{{ client.identity.masked_number }}</span>
+                    <span v-else :style="{ color: 'var(--fg-mute)' }">—</span>
+                </p>
+                <p v-if="client.identity" :style="infoValueStyle">
+                    <span :style="infoLabelStyle">{{ t('profiles.id_type') }}</span><br>{{ client.identity.document_type === 'passport' ? t('profiles.id_passport') : t('profiles.id_national') }}
+                </p>
+                <p :style="{ fontSize: '10.5px', color: 'var(--fg-mute)', margin: '8px 0 0' }">
+                    {{ t('profiles.sensitive_note') }}
+                </p>
             </div>
         </div>
     </div>

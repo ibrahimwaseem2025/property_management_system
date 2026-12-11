@@ -12,6 +12,7 @@ use App\Domains\Notifications\Notifications\VerifyEmailNotification;
 use App\Domains\Profiles\Models\ClientProfile;
 use App\Domains\Profiles\Models\OwnerProfile;
 use App\Domains\Workspaces\Models\Workspace;
+use App\Domains\Workspaces\Support\WorkspaceContext;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Contracts\Translation\HasLocalePreference;
@@ -242,25 +243,51 @@ class User extends Authenticatable implements FileOwner, HasLocalePreference, Ha
     }
 
     /**
-     * The Property Owner identity record (Phase 2) — present when the user
-     * registered as an owner or an admin provisioned one. One per user.
+     * The user's Property Owner identity records (Phase R1) — workspace-
+     * scoped rows: a user may hold an owner profile in every workspace
+     * where they hold the Owner role (AD-03). Use ownerProfileIn() for the
+     * active workspace's row.
      *
-     * @return HasOne<OwnerProfile, $this>
+     * @return HasMany<OwnerProfile, $this>
      */
-    public function ownerProfile(): HasOne
+    public function ownerProfiles(): HasMany
     {
-        return $this->hasOne(OwnerProfile::class);
+        return $this->hasMany(OwnerProfile::class);
     }
 
     /**
-     * The Client / Tenant rental record (Phase 2) — present when the user
-     * registered as a client. One per user.
-     *
-     * @return HasOne<ClientProfile, $this>
+     * The owner profile scoped to the given (or active) workspace.
      */
-    public function clientProfile(): HasOne
+    public function ownerProfileIn(?Workspace $workspace = null): ?OwnerProfile
     {
-        return $this->hasOne(ClientProfile::class);
+        $workspace ??= app(WorkspaceContext::class)->current();
+
+        return $workspace === null
+            ? null
+            : $this->ownerProfiles()->where('workspace_id', $workspace->id)->first();
+    }
+
+    /**
+     * The user's Client / Tenant records (Phase R1) — workspace-scoped
+     * rows; a user may hold a client profile per workspace (AD-03).
+     *
+     * @return HasMany<ClientProfile, $this>
+     */
+    public function clientProfiles(): HasMany
+    {
+        return $this->hasMany(ClientProfile::class);
+    }
+
+    /**
+     * The client profile scoped to the given (or active) workspace.
+     */
+    public function clientProfileIn(?Workspace $workspace = null): ?ClientProfile
+    {
+        $workspace ??= app(WorkspaceContext::class)->current();
+
+        return $workspace === null
+            ? null
+            : $this->clientProfiles()->where('workspace_id', $workspace->id)->first();
     }
 
     /**

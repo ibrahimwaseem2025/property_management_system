@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Domains\Profiles\Models\ClientProfile;
 use App\Domains\Profiles\Services\IdentityBackfill;
 use App\Domains\Profiles\Services\IdentityVault;
 use App\Domains\Profiles\Services\PreferenceBackfill;
@@ -11,6 +10,7 @@ use App\Domains\Users\Models\User;
 use App\Domains\Workspaces\Models\Workspace;
 use Database\Seeders\GeographySeeder;
 use Database\Seeders\PropertyTypeSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -26,7 +26,7 @@ beforeEach(function () {
     $this->vault = app(IdentityVault::class);
 });
 
-function seededOwner(Workspace $workspace, array $attributes = []): object
+function seededOwner(Workspace $workspace, array $attributes = []): int
 {
     $user = User::factory()->create();
 
@@ -57,7 +57,7 @@ function seededClient(Workspace $workspace, array $attributes = []): int
 
 // ── IdentityBackfill — bank-field encryption (idempotent) ────────────────────
 
-it('encrypts plaintext bank fields in place and marks them with the vault format', function () {
+it('encrypts plaintext bank fields in place in the encrypted-cast format', function () {
     $ws = Workspace::factory()->create();
     $ownerId = seededOwner($ws, [
         'bank_account_number' => '7700123456',
@@ -69,10 +69,10 @@ it('encrypts plaintext bank fields in place and marks them with the vault format
     $row = DB::table('owner_profiles')->where('id', $ownerId)->first();
 
     expect($report['bank_fields_encrypted'])->toBe(2)
-        ->and($row->bank_account_number)->toStartWith('enc:')
-        ->and($row->payout_notes)->toStartWith('enc:')
-        ->and($this->vault->decrypt($row->bank_account_number))->toBe('7700123456')
-        ->and($this->vault->decrypt($row->payout_notes))->toBe('Call before payout');
+        ->and($row->bank_account_number)->not->toBe('7700123456')
+        // The model's `encrypted` cast reads this format back transparently.
+        ->and(Illuminate\Support\Facades\Crypt::decryptString($row->bank_account_number))->toBe('7700123456')
+        ->and(Illuminate\Support\Facades\Crypt::decryptString($row->payout_notes))->toBe('Call before payout');
 });
 
 it('is idempotent — already-encrypted bank values are never re-encrypted', function () {
@@ -139,7 +139,7 @@ it('V4: the (workspace, document_type, id_hash) uniqueness is enforced by the da
         'workspace_id' => $ws->id, 'document_type' => 'national_id',
         'id_number_encrypted' => $this->vault->encrypt('A012345'), 'id_hash' => $hash,
         'created_at' => now(), 'updated_at' => now(),
-    ]))->toThrow(Illuminate\Database\QueryException::class);
+    ]))->toThrow(QueryException::class);
 
     expect(fn () => app(ProfileBackfillValidator::class)->validate())->not->toThrow(RuntimeException::class);
 });
@@ -156,7 +156,7 @@ it('V5: rejects a profile linking a registry row of another workspace (composite
         'workspace_id' => $wsA->id, 'user_id' => User::factory()->create()->id,
         'identity_registry_id' => $registry->id, 'status' => 'pending',
         'payout_method' => 'bank_transfer', 'created_at' => now(), 'updated_at' => now(),
-    ]))->toThrow(Illuminate\Database\QueryException::class);
+    ]))->toThrow(QueryException::class);
 });
 
 it('V6: rejects finalization when bank values are not vault ciphertext', function () {

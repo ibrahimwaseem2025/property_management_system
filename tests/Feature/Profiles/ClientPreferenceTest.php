@@ -2,8 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Domains\Geography\Models\Atoll;
+use App\Domains\Geography\Models\Island;
+use App\Domains\Geography\Models\LocalArea;
 use App\Domains\Profiles\Models\ClientPreference;
 use App\Domains\Profiles\Models\ClientProfile;
+use App\Domains\Property\Models\PropertyType;
 use App\Domains\Users\Models\User;
 use App\Domains\Workspaces\Models\Workspace;
 use Illuminate\Database\QueryException;
@@ -97,10 +101,10 @@ it('carries the workspace anchor on client_preferences', function () {
 // ── Preference pivots ────────────────────────────────────────────────────────
 
 it('attaches preferred islands, local areas and property types through the pivots', function () {
-    $atoll = \App\Domains\Geography\Models\Atoll::factory()->create(['name' => 'Kaafu', 'code' => 'K']);
-    $island = \App\Domains\Geography\Models\Island::factory()->create(['atoll_id' => $atoll->id, 'name' => 'Malé']);
-    $area = \App\Domains\Geography\Models\LocalArea::factory()->create(['island_id' => $island->id, 'name' => 'Henveiru']);
-    $type = \App\Domains\Property\Models\PropertyType::factory()->create(['code' => 'apartment', 'name' => 'Apartment']);
+    $atoll = Atoll::factory()->create(['name' => 'Kaafu', 'code' => 'K']);
+    $island = Island::factory()->create(['atoll_id' => $atoll->id, 'name' => 'Malé']);
+    $area = LocalArea::factory()->create(['island_id' => $island->id, 'name' => 'Henveiru']);
+    $type = PropertyType::factory()->create(['code' => 'apartment', 'name' => 'Apartment']);
 
     $this->profile->preferredIslands()->attach($island->id);
     $this->profile->preferredLocalAreas()->attach($area->id);
@@ -114,7 +118,7 @@ it('attaches preferred islands, local areas and property types through the pivot
 });
 
 it('prevents duplicate pivot entries via the composite primary keys', function () {
-    $island = \App\Domains\Geography\Models\Island::factory()->create(['atoll_id' => \App\Domains\Geography\Models\Atoll::factory()->create()->id, 'name' => 'Malé']);
+    $island = Island::factory()->create(['atoll_id' => Atoll::factory()->create()->id, 'name' => 'Malé']);
 
     $this->profile->preferredIslands()->attach($island->id);
 
@@ -126,8 +130,8 @@ it('prevents duplicate pivot entries via the composite primary keys', function (
 });
 
 it('cascades pivot rows when the client profile is deleted', function () {
-    $island = \App\Domains\Geography\Models\Island::factory()->create(['atoll_id' => \App\Domains\Geography\Models\Atoll::factory()->create()->id, 'name' => 'Malé']);
-    $type = \App\Domains\Property\Models\PropertyType::factory()->create(['code' => 'house', 'name' => 'House']);
+    $island = Island::factory()->create(['atoll_id' => Atoll::factory()->create()->id, 'name' => 'Malé']);
+    $type = PropertyType::factory()->create(['code' => 'house', 'name' => 'House']);
 
     $this->profile->preferredIslands()->attach($island->id);
     $this->profile->preferredPropertyTypes()->attach($type->id);
@@ -156,7 +160,7 @@ it('cascades pivot rows when the client profile is deleted', function () {
 });
 
 it('cascades pivot rows when the referenced geography row is deleted', function () {
-    $island = \App\Domains\Geography\Models\Island::factory()->create(['atoll_id' => \App\Domains\Geography\Models\Atoll::factory()->create()->id, 'name' => 'Malé']);
+    $island = Island::factory()->create(['atoll_id' => Atoll::factory()->create()->id, 'name' => 'Malé']);
     $this->profile->preferredIslands()->attach($island->id);
 
     $island->delete();
