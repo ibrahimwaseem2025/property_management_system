@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -44,11 +45,18 @@ return new class extends Migration
             $table->index(['workspace_id', 'property_id', 'display_order']);
         });
 
-        // Partial unique — one primary image per property (dual-engine syntax).
-        DB::statement(
+        // Partial unique — one primary image per property. PostgreSQL types the
+        // predicate strictly (boolean = integer is operator 42883), so emit the
+        // engine-appropriate literal.
+        $isPrimary = DB::connection()->getDriverName() === 'pgsql'
+            ? '"is_primary" = true'
+            : '"is_primary" = 1';
+
+        DB::statement(sprintf(
             'CREATE UNIQUE INDEX "property_media_one_primary_per_property" '
-            .'ON "property_media" ("property_id") WHERE "is_primary" = 1',
-        );
+            .'ON "property_media" ("property_id") WHERE %s',
+            $isPrimary,
+        ));
     }
 
     public function down(): void
