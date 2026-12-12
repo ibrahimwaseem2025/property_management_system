@@ -2,9 +2,17 @@
 
 declare(strict_types=1);
 
+use App\Domains\Access\Models\Role;
+use App\Domains\Branches\Models\Branch;
+use App\Domains\Geography\Models\Island;
+use App\Domains\Modules\Models\Module;
 use App\Domains\Modules\Services\ModuleRegistry;
 use App\Domains\Property\Models\Property;
 use App\Domains\Property\Models\PropertyRegistration;
+use App\Domains\Property\Models\PropertyType;
+use App\Domains\Property\Policies\PropertyPolicy;
+use App\Domains\Users\Models\User;
+use App\Domains\Workspaces\Models\Workspace;
 use Database\Seeders\ModuleSeeder;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -31,7 +39,7 @@ it('registers the properties module with the files capability on', function () {
     $registry = app(ModuleRegistry::class);
     expect($registry->isEnabled('properties'))->toBeTrue();
 
-    $module = App\Domains\Modules\Models\Module::query()->where('key', 'properties')->sole();
+    $module = Module::query()->where('key', 'properties')->sole();
     expect($module->morph_alias)->toBe('property')
         ->and($module->capabilities)->toMatchArray(['files' => true, 'log' => true]);
 });
@@ -62,7 +70,7 @@ it('provisions the three property permissions per the access matrix', function (
     ];
 
     foreach ($matrix as $roleName => $expected) {
-        $role = App\Domains\Access\Models\Role::query()->where('name', $roleName)->firstOrFail();
+        $role = Role::query()->where('name', $roleName)->firstOrFail();
         $held = $role->permissions->pluck('name')->all();
 
         foreach ($expected as $permission) {
@@ -79,19 +87,19 @@ it('provisions the three property permissions per the access matrix', function (
 it('lets a permitted user pass the policy gate for a same-workspace property and 404s foreign rows', function () {
     seed([RoleAndPermissionSeeder::class, ModuleSeeder::class]);
 
-    $workspace = App\Domains\Workspaces\Models\Workspace::factory()->create();
-    $manager = App\Domains\Users\Models\User::factory()->create();
+    $workspace = Workspace::factory()->create();
+    $manager = User::factory()->create();
     joinWorkspace($manager, $workspace, 'Branch Manager');
 
     $property = Property::factory()->create([
         'workspace_id' => $workspace->id,
-        'branch_id' => App\Domains\Branches\Models\Branch::factory()->create(['workspace_id' => $workspace->id])->id,
-        'property_type_id' => App\Domains\Property\Models\PropertyType::factory()->create()->id,
-        'island_id' => App\Domains\Geography\Models\Island::factory()->create()->id,
+        'branch_id' => Branch::factory()->create(['workspace_id' => $workspace->id])->id,
+        'property_type_id' => PropertyType::factory()->create()->id,
+        'island_id' => Island::factory()->create()->id,
         'created_by_user_id' => $manager->id,
     ]);
 
-    $policy = new App\Domains\Property\Policies\PropertyPolicy;
+    $policy = new PropertyPolicy;
 
     // Permission checks resolve against the Spatie team (workspace) context.
     app(PermissionRegistrar::class)->setPermissionsTeamId($workspace->id);
@@ -105,7 +113,7 @@ it('lets a permitted user pass the policy gate for a same-workspace property and
     $foreign = createWorkspace('elsewhere', 'Elsewhere');
     $foreignProperty = Property::factory()->create([
         'workspace_id' => $foreign->id,
-        'branch_id' => App\Domains\Branches\Models\Branch::factory()->create(['workspace_id' => $foreign->id])->id,
+        'branch_id' => Branch::factory()->create(['workspace_id' => $foreign->id])->id,
         'property_type_id' => $property->property_type_id,
         'island_id' => $property->island_id,
         'created_by_user_id' => $manager->id,

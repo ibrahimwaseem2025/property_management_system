@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Domains\Property\Http\Controllers;
 
-use App\Domains\Geography\Models\Island;
 use App\Domains\Profiles\Models\OwnerProfile;
 use App\Domains\Property\Enums\RegistrationStatus;
 use App\Domains\Property\Exceptions\InvalidRegistrationTransition;

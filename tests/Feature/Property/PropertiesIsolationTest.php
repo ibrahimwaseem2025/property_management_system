@@ -14,6 +14,8 @@ use App\Domains\Property\Models\PropertyType;
 use App\Domains\Property\Models\PropertyUnit;
 use App\Domains\Users\Models\User;
 use App\Domains\Workspaces\Models\Workspace;
+use App\Domains\Workspaces\Support\WorkspaceContext;
+use Illuminate\Database\QueryException;
 
 /**
  * Phase R2 — the workspace-isolation suite for the property foundation
@@ -88,7 +90,7 @@ it('keeps properties, units, registrations, ownerships, agreements and media inv
     }
 
     // From A's context: exactly one of each, all stamped workspace A.
-    app(App\Domains\Workspaces\Support\WorkspaceContext::class)->set($this->branchA);
+    app(WorkspaceContext::class)->set($this->branchA);
     foreach ([
         Property::class,
         PropertyUnit::class,
@@ -101,7 +103,7 @@ it('keeps properties, units, registrations, ownerships, agreements and media inv
             ->and($model::query()->first()->workspace_id)->toBe($this->branchA->id);
     }
 
-    app(App\Domains\Workspaces\Support\WorkspaceContext::class)->set(null);
+    app(WorkspaceContext::class)->set(null);
 });
 
 it('prevents raw-insert cross-workspace references on every composite FK', function () {
@@ -159,6 +161,6 @@ it('prevents raw-insert cross-workspace references on every composite FK', funct
     ];
 
     foreach ($violations as $violation) {
-        expect($violation)->toThrow(Illuminate\Database\QueryException::class);
+        expect($violation)->toThrow(QueryException::class);
     }
 });

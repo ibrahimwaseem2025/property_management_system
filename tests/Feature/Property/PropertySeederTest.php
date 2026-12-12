@@ -3,17 +3,13 @@
 declare(strict_types=1);
 
 use App\Domains\Branches\Models\Branch;
-use App\Domains\Branches\Models\BranchServiceArea;
 use App\Domains\Geography\Models\Island;
-use App\Domains\Profiles\Models\OwnerProfile;
 use App\Domains\Property\Models\Property;
 use App\Domains\Property\Models\PropertyManagementAgreement;
 use App\Domains\Property\Models\PropertyMedia;
 use App\Domains\Property\Models\PropertyOwnership;
 use App\Domains\Property\Models\PropertyRegistration;
-use App\Domains\Property\Models\PropertyType;
 use App\Domains\Property\Models\PropertyUnit;
-use App\Domains\Users\Models\User;
 use App\Domains\Workspaces\Models\Workspace;
 use Database\Seeders\PropertyDemoSeeder;
 

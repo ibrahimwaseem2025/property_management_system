@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Factories;
 
 use App\Domains\Profiles\Models\OwnerProfile;
+use App\Domains\Property\Models\Property;
 use App\Domains\Property\Models\PropertyOwnership;
 use App\Domains\Users\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -26,7 +27,7 @@ class PropertyOwnershipFactory extends Factory
             // `workspace_id` is resolved to the parent property's workspace
             // and the owner profile is created IN that workspace (both
             // composite FKs reject mismatched pairs) — see configure().
-            'property_id' => \App\Domains\Property\Models\Property::factory(),
+            'property_id' => Property::factory(),
             'owner_profile_id' => null, // resolved in configure()
             'ownership_percentage' => '100.00',
             'valid_from' => now()->toDateString(),

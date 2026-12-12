@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Equipment\Models\Equipment;
+use App\Domains\Property\Models\Property;
 use App\Domains\Users\Models\User;
 use App\Domains\Workspaces\Models\Workspace;
 
@@ -32,7 +33,7 @@ return [
         Equipment::class,
         // Phase R2: approved properties own their document tree (deeds,
         // verification papers) through the FileOwner contract.
-        App\Domains\Property\Models\Property::class,
+        Property::class,
     ],
 
     // Per-file upload size limit applied to files.* validation. Expressed

@@ -8,7 +8,6 @@ use App\Domains\Geography\Models\Island;
 use App\Domains\Profiles\Models\OwnerProfile;
 use App\Domains\Property\Models\PropertyRegistration;
 use App\Domains\Property\Models\PropertyType;
-use App\Domains\Property\Services\PropertyLifecycle;
 use App\Domains\Users\Models\User;
 use App\Domains\Workspaces\Models\Workspace;
 

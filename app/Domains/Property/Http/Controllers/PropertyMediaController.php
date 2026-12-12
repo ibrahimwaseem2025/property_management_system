@@ -4,17 +4,18 @@ declare(strict_types=1);
 
 namespace App\Domains\Property\Http\Controllers;
 
-use App\Domains\Files\Models\FileItem;
 use App\Domains\Property\Models\Property;
 use App\Domains\Property\Models\PropertyMedia;
 use App\Domains\Property\Policies\PropertyPolicy;
 use App\Domains\Users\Models\User;
 use App\Domains\Workspaces\Models\Workspace;
+use App\Domains\Workspaces\Support\WorkspaceContext;
 use App\Http\Controllers\Controller;
 use App\Support\Concerns\BroadcastsResourceChanges;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Property gallery management (Phase R2) — metadata rows over the kit's
@@ -41,7 +42,7 @@ class PropertyMediaController extends Controller
                 ->where('is_primary', true)
                 ->exists();
             if ($taken) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
+                throw ValidationException::withMessages([
                     'is_primary' => __('properties.media.primary_taken'),
                 ]);
             }
@@ -73,7 +74,7 @@ class PropertyMediaController extends Controller
                 ->whereKeyNot($media->id)
                 ->exists();
             if ($taken) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
+                throw ValidationException::withMessages([
                     'is_primary' => __('properties.media.primary_taken'),
                 ]);
             }
@@ -142,7 +143,7 @@ class PropertyMediaController extends Controller
 
     private function currentWorkspaceId(): ?int
     {
-        return app(\App\Domains\Workspaces\Support\WorkspaceContext::class)->id();
+        return app(WorkspaceContext::class)->id();
     }
 
     private function assertManage(User $user, Workspace $workspace, Property $property): void

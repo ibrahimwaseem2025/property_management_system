@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Domains\Property\Http\Controllers;
 
-use App\Domains\Property\Enums\PropertyOperationalStatus;
 use App\Domains\Property\Models\Property;
 use App\Domains\Property\Policies\PropertyPolicy;
 use App\Domains\Users\Models\User;
@@ -14,6 +13,7 @@ use App\Support\Concerns\BroadcastsResourceChanges;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -218,9 +218,9 @@ class PropertyController extends Controller
      * The property ids the actor currently owns in this workspace (the
      * ownership-history derived owner view — no permission required).
      *
-     * @return \Illuminate\Support\Collection<int, int>
+     * @return Collection<int, int>
      */
-    private function ownPropertyIds(User $user, Workspace $workspace): \Illuminate\Support\Collection
+    private function ownPropertyIds(User $user, Workspace $workspace): Collection
     {
         return DB::table('property_ownerships')
             ->join('owner_profiles', 'owner_profiles.id', '=', 'property_ownerships.owner_profile_id')

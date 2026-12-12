@@ -13,6 +13,7 @@ use App\Domains\Property\Exceptions\InvalidRegistrationTransition;
 use App\Domains\Users\Models\User;
 use App\Domains\Workspaces\Models\Concerns\BelongsToWorkspace;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -64,7 +65,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property-read LocalArea|null $localArea
  * @property-read User|null $reviewer
  * @property-read Property|null $approvedProperty
- * @property-read \Illuminate\Database\Eloquent\Collection<int, PropertyRegistrationHistory> $history
+ * @property-read Collection<int, PropertyRegistrationHistory> $history
  */
 class PropertyRegistration extends Model
 {

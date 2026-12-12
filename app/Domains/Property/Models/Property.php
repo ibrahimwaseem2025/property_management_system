@@ -9,6 +9,7 @@ use App\Domains\Files\Contracts\FileOwner;
 use App\Domains\Files\Models\Concerns\HasFiles;
 use App\Domains\Geography\Models\Island;
 use App\Domains\Geography\Models\LocalArea;
+use App\Domains\Profiles\Models\OwnerProfile;
 use App\Domains\Property\Enums\PropertyOperationalStatus;
 use App\Domains\Users\Models\User;
 use App\Domains\Workspaces\Models\Concerns\BelongsToWorkspace;
@@ -277,7 +278,7 @@ class Property extends Model implements FileOwner
     }
 
     /**
-     * @return Collection<int, \App\Domains\Profiles\Models\OwnerProfile>
+     * @return Collection<int, OwnerProfile>
      */
     public function currentOwnerProfiles(): Collection
     {

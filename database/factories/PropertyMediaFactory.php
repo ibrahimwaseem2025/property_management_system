@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Factories;
 
 use App\Domains\Files\Models\FileItem;
+use App\Domains\Property\Models\Property;
 use App\Domains\Property\Models\PropertyMedia;
 use App\Domains\Users\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -26,7 +27,7 @@ class PropertyMediaFactory extends Factory
             // `workspace_id` resolves to the property's workspace (the
             // composite FK rejects mismatches); the underlying file is
             // created in the SAME workspace — see configure().
-            'property_id' => \App\Domains\Property\Models\Property::factory(),
+            'property_id' => Property::factory(),
             'file_item_id' => null, // resolved in configure()
             'caption' => fake()->boolean(70) ? fake()->randomElement(['Street view', 'Living room', 'Balcony', 'Bedroom', 'Kitchen']) : null,
             'display_order' => 0,

@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Domains\Property\Models;
 
 use App\Domains\Workspaces\Models\Concerns\BelongsToWorkspace;
+use App\Domains\Workspaces\Models\Workspace;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
-use App\Domains\Workspaces\Models\Workspace;
 
 /**
  * WorkspaceSequence — one monotonic counter per (workspace, sequence_type)

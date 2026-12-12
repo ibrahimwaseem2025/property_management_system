@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Factories;
 
 use App\Domains\Profiles\Models\OwnerProfile;
+use App\Domains\Property\Models\Property;
 use App\Domains\Property\Models\PropertyManagementAgreement;
 use App\Domains\Users\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -26,7 +27,7 @@ class PropertyManagementAgreementFactory extends Factory
             // `workspace_id` resolves to the property's workspace; the
             // mandating owner is created in the SAME workspace (both
             // composite FKs reject mismatched pairs) — see configure().
-            'property_id' => \App\Domains\Property\Models\Property::factory(),
+            'property_id' => Property::factory(),
             'owner_profile_id' => null, // resolved in configure()
             'agreement_reference' => 'AGR-'.str_pad((string) fake()->unique()->numberBetween(1, 99999), 4, '0', STR_PAD_LEFT),
             'status' => 'draft',

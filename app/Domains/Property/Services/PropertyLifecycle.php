@@ -10,7 +10,6 @@ use App\Domains\Profiles\Models\OwnerProfile;
 use App\Domains\Property\Enums\PropertyOperationalStatus;
 use App\Domains\Property\Enums\RegistrationStatus;
 use App\Domains\Property\Enums\SequenceType;
-use App\Domains\Property\Enums\UnitFurnishedStatus;
 use App\Domains\Property\Enums\UnitOperationalStatus;
 use App\Domains\Property\Exceptions\InvalidRegistrationTransition;
 use App\Domains\Property\Models\Property;
@@ -19,6 +18,7 @@ use App\Domains\Property\Models\PropertyRegistration;
 use App\Domains\Property\Models\PropertyRegistrationHistory;
 use App\Domains\Property\Models\PropertyUnit;
 use App\Domains\Users\Models\User;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -304,7 +304,7 @@ class PropertyLifecycle
     {
         try {
             $branch = $this->branchResolver->resolve($registration->workspace_id, $registration->island_id);
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException) {
+        } catch (ModelNotFoundException) {
             return; // staff adjusts (BR-20's staff-adjustable clause)
         }
 
@@ -333,7 +333,7 @@ class PropertyLifecycle
 
         try {
             return $this->branchResolver->resolve($registration->workspace_id, $registration->island_id);
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException) {
+        } catch (ModelNotFoundException) {
             throw ValidationException::withMessages([
                 'branch_id' => __('properties.registration.branch_required'),
             ]);

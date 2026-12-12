@@ -14,10 +14,11 @@ use App\Domains\Files\Models\FileItem;
 use App\Domains\Files\Models\FileShare;
 use App\Domains\Modules\Services\ModuleRegistry;
 use App\Domains\Operations\Models\Activity;
-use App\Domains\Property\Models\Property;
-use App\Domains\Property\Models\PropertyRegistration;
 use App\Domains\Profiles\Models\ClientProfile;
 use App\Domains\Profiles\Models\OwnerProfile;
+use App\Domains\Property\Models\Property;
+use App\Domains\Property\Models\PropertyRegistration;
+use App\Domains\Property\Policies\PropertyPolicy;
 use App\Domains\Users\Models\PersonalAccessToken;
 use App\Domains\Users\Models\User;
 use App\Domains\Workspaces\Models\Workspace;
@@ -81,7 +82,7 @@ class AppServiceProvider extends ServiceProvider
         // Phase R2 — model policy for the approved-property surface
         // (PermissionPolicy-style checks + the workspace assertBelongs
         // backstop). Controllers pass the resolved tenant explicitly.
-        Gate::policy(\App\Domains\Property\Models\Property::class, \App\Domains\Property\Policies\PropertyPolicy::class);
+        Gate::policy(Property::class, PropertyPolicy::class);
 
         Relation::morphMap([
             'App\\Models\\User' => User::class,
