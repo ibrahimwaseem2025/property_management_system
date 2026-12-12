@@ -373,7 +373,7 @@ const tdStyle = { fontSize: '12.5px', color: 'var(--fg-dim)', padding: '6px 8px'
             </div>
             <div v-else :style="{ display: 'flex', flexDirection: 'column', gap: '8px' }">
                 <div v-for="row in props.media" :key="row.id" :style="{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '12.5px' }">
-                    <span class="cmd-mono" :style="{ color: 'var(--fg-mute)', fontSize: '11px', minWidth: '26px' }}">#{{ row.display_order }}</span>
+                    <span class="cmd-mono" :style="{ color: 'var(--fg-mute)', fontSize: '11px', minWidth: '26px' }">{{ '#' + row.display_order }}</span>
                     <span :style="{ color: 'var(--fg)' }">{{ row.caption || t('properties.media.untitled') }}</span>
                     <span v-if="row.is_primary" :style="{ fontSize: '10.5px', color: 'var(--accent)' }">{{ t('properties.media.primary') }}</span>
                     <template v-if="props.can.manage">

@@ -108,8 +108,8 @@ class PropertyDemoSeeder extends Seeder
         $manager = User::query()->where('email', 'manager@example.test')->first()
             ?? User::query()->whereHas('roles', fn ($q) => $q->where('name', 'Branch Manager'))->first();
         $submitter = $ownerAProfile->user;
-        if ($manager === null || $submitter === null) {
-            $this->command->warn('Manager or owner user missing; skipping PropertyDemoSeeder.');
+        if ($manager === null) {
+            $this->command->warn('Manager user missing; skipping PropertyDemoSeeder.');
 
             return;
         }

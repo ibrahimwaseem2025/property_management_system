@@ -103,7 +103,7 @@ class PropertyController extends Controller
                 'operational_status' => $property->operational_status->value,
                 'year_built' => $property->year_built,
                 'total_floors' => $property->total_floors,
-                'created_by' => $property->creator?->fullName(),
+                'created_by' => $property->creator->fullName(),
                 'created_at' => $property->created_at?->toISOString(),
             ],
             'units' => $property->units()->orderBy('unit_code')->get()->map(fn ($unit): array => [
@@ -118,7 +118,7 @@ class PropertyController extends Controller
             ])->all(),
             'ownerships' => $property->ownerships()->with('ownerProfile.user')->orderByDesc('valid_from')->get()->map(fn ($row): array => [
                 'id' => $row->id,
-                'owner' => ['id' => $row->ownerProfile->id, 'name' => $row->ownerProfile->user?->fullName()],
+                'owner' => ['id' => $row->ownerProfile->id, 'name' => $row->ownerProfile->user->fullName()],
                 'ownership_percentage' => $row->ownership_percentage !== null ? (float) $row->ownership_percentage : null,
                 'valid_from' => $row->valid_from->toDateString(),
                 'valid_until' => $row->valid_until?->toDateString(),
@@ -130,7 +130,7 @@ class PropertyController extends Controller
                 'id' => $row->id,
                 'agreement_reference' => $row->agreement_reference,
                 'status' => $row->status->value,
-                'owner' => ['id' => $row->ownerProfile->id, 'name' => $row->ownerProfile->user?->fullName()],
+                'owner' => ['id' => $row->ownerProfile->id, 'name' => $row->ownerProfile->user->fullName()],
                 'effective_from' => $row->effective_from->toDateString(),
                 'effective_until' => $row->effective_until?->toDateString(),
                 'fee_type' => $row->fee_type?->value,

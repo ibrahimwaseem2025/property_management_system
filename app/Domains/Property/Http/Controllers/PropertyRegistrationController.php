@@ -60,7 +60,7 @@ class PropertyRegistrationController extends Controller
         $query = PropertyRegistration::query()
             ->with(['ownerProfile.user', 'island', 'propertyType', 'branch', 'approvedProperty'])
             // Staff queue = whole workspace; owner = own submissions only.
-            ->when(! $isStaff && $ownerProfile !== null, fn (Builder $q) => $q->where('owner_profile_id', $ownerProfile->id))
+            ->when($ownerProfile instanceof OwnerProfile && ! $isStaff, fn (Builder $q) => $q->where('owner_profile_id', $ownerProfile->id))
             ->when($request->filled('status'), fn (Builder $q) => $q->status((string) $request->string('status')))
             ->when($request->filled('branch_id'), fn (Builder $q) => $q->where('branch_id', (int) $request->input('branch_id')))
             ->when($request->string('q')->toString(), function (Builder $q, string $search): void {
@@ -122,8 +122,6 @@ class PropertyRegistrationController extends Controller
         if ($request->boolean('submit')) {
             try {
                 $this->lifecycle->submit($registration, $user);
-            } catch (ValidationException $exception) {
-                throw $exception;
             } catch (InvalidRegistrationTransition $exception) {
                 throw ValidationException::withMessages([
                     'owner_profile_id' => $exception->getMessage(),
@@ -158,7 +156,7 @@ class PropertyRegistrationController extends Controller
                     'id' => $propertyRegistration->ownerProfile->id,
                     // Contact details are profile-level PII — the name only;
                     // the identity document lives in the registry.
-                    'name' => $propertyRegistration->ownerProfile->user?->fullName(),
+                    'name' => $propertyRegistration->ownerProfile->user->fullName(),
                 ],
                 'address' => [
                     'house_name' => $propertyRegistration->house_name,
@@ -225,7 +223,7 @@ class PropertyRegistrationController extends Controller
 
         try {
             $this->lifecycle->submit($propertyRegistration, $user);
-        } catch (InvalidRegistrationTransition|ValidationException $exception) {
+        } catch (InvalidRegistrationTransition $exception) {
             throw $this->friendly($exception);
         }
 
@@ -450,7 +448,7 @@ class PropertyRegistrationController extends Controller
             'id' => $row->id,
             'status' => $row->status->value,
             'proposed_name' => $row->proposed_name,
-            'owner' => ['id' => $row->ownerProfile->id, 'name' => $row->ownerProfile->user?->fullName()],
+            'owner' => ['id' => $row->ownerProfile->id, 'name' => $row->ownerProfile->user->fullName()],
             'island' => ['id' => $row->island->id, 'name' => $row->island->name],
             'property_type' => ['id' => $row->propertyType->id, 'name' => $row->propertyType->name],
             'branch' => $row->branch?->only(['id', 'name']),
