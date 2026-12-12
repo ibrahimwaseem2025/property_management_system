@@ -36,6 +36,7 @@ export function useSidebarItems() {
     const branchEnabled = computed(() => page.props.modules?.branch?.enabled ?? false);
     const ownerProfileEnabled = computed(() => page.props.modules?.owner_profile?.enabled ?? false);
     const clientProfileEnabled = computed(() => page.props.modules?.client_profile?.enabled ?? false);
+    const propertiesEnabled = computed(() => page.props.modules?.properties?.enabled ?? false);
     const canManageEmailTemplates = computed(() => page.props.auth?.can?.manage_email_templates === true);
 
     // The workspace the rail is scoped to. `current_workspace` is resolved on
@@ -81,6 +82,11 @@ export function useSidebarItems() {
                 // when the module is disabled.
                 { id: 'owners', href: wsHref('/owners'), label: t('rail.owners'), icon: 'user', match: railMatch((s) => s.startsWith('/owners')), hideWhen: () => !ownerProfileEnabled.value },
                 { id: 'clients', href: wsHref('/clients'), label: t('rail.clients'), icon: 'users', match: railMatch((s) => s.startsWith('/clients')), hideWhen: () => !clientProfileEnabled.value },
+                // Properties (Phase R2) — the registration workflow + the
+                // approved-property inventory. Module-gated; per-page
+                // permission/ownership checks are server-side.
+                { id: 'properties', href: wsHref('/properties'), label: t('rail.properties'), icon: 'home', match: railMatch((s) => s.startsWith('/properties')), hideWhen: () => !propertiesEnabled.value },
+                { id: 'property-registrations', href: wsHref('/property-registrations'), label: t('rail.property_registrations'), icon: 'tag', indent: true, match: railMatch((s) => s.startsWith('/property-registrations')), hideWhen: () => !propertiesEnabled.value },
                 // The Equipment module — the template for real file-owning
                 // modules (Car, Medicine, …). Gated by the `modules` registry,
                 // so toggling it off in /admin/modules hides this entry. The

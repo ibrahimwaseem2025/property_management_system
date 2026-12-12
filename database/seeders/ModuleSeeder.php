@@ -66,6 +66,17 @@ class ModuleSeeder extends Seeder
                 'enabled' => (bool) config('client_profile.enabled', true),
                 'capabilities' => ['files' => false, 'log' => true],
             ],
+            [
+                // Phase R2 property foundation: registrations → approved
+                // properties → units/ownerships/agreements/media. The
+                // property record owns its document tree (deeds, papers)
+                // through the FileOwner contract — files capability ON.
+                'key' => 'properties',
+                'name' => 'Properties',
+                'morph_alias' => 'property',
+                'enabled' => (bool) config('properties.enabled', true),
+                'capabilities' => ['files' => true, 'log' => true],
+            ],
         ];
 
         foreach ($modules as $module) {

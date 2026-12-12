@@ -32,6 +32,7 @@ beforeEach(function () {
     $this->branch = Branch::factory()->create([
         'workspace_id' => $this->workspace->id,
         'name' => 'Malé Branch',
+        'slug' => 'male', // config/properties.php: male → ML (H4R-ML-… codes)
         'is_active' => true,
     ]);
     BranchServiceArea::factory()->create([
@@ -108,7 +109,7 @@ it('lists registrations for staff with the view permission, paginated and filter
 
 it('creates a staff-entered registration through the store endpoint', function () {
     actingAs($this->manager)
-        ->post(($this->url)(), registrationPayload())
+        ->postJson(($this->url)(), registrationPayload())
         ->assertRedirect();
 
     $row = PropertyRegistration::query()->sole();
@@ -119,7 +120,7 @@ it('creates a staff-entered registration through the store endpoint', function (
 
 it('validates the registration payload (422 with field errors)', function () {
     actingAs($this->manager)
-        ->post(($this->url)(), registrationPayload([
+        ->postJson(($this->url)(), registrationPayload([
             'room_count' => 0,
             'target_monthly_rent' => '-5',
             'furnished_status' => 'sometimes',
@@ -145,12 +146,12 @@ it('blocks the review lifecycle behind the verify permission', function () {
     actingAs($receptionist)->get(($this->url)())->assertOk();
 
     actingAs($receptionist)
-        ->post(($this->url)("/{$registration->id}/review"))
+        ->postJson(($this->url)("/{$registration->id}/review"))
         ->assertStatus(403);
 
     // Branch Manager holds verify properties — review works.
     actingAs($this->manager)
-        ->post(($this->url)("/{$registration->id}/review"))
+        ->postJson(($this->url)("/{$registration->id}/review"))
         ->assertRedirect();
 
     expect($registration->refresh()->status->value)->toBe('under_review');
@@ -168,12 +169,12 @@ it('requires a rejection reason at the endpoint too (422)', function () {
     ]);
 
     actingAs($this->manager)
-        ->post(($this->url)("/{$registration->id}/reject"), ['reason' => ''])
+        ->postJson(($this->url)("/{$registration->id}/reject"), ['reason' => ''])
         ->assertStatus(422)
         ->assertJsonValidationErrors(['reason']);
 
     actingAs($this->manager)
-        ->post(($this->url)("/{$registration->id}/reject"), ['reason' => 'Deed unclear'])
+        ->postJson(($this->url)("/{$registration->id}/reject"), ['reason' => 'Deed unclear'])
         ->assertRedirect();
 
     expect($registration->refresh()->rejection_reason)->toBe('Deed unclear');
@@ -203,7 +204,7 @@ it('renders the registration show page with history and unit preview fields', fu
 
 it('lets an owner create and submit their own registration (BR-14 satisfied)', function () {
     actingAs($this->ownerUser)
-        ->post(($this->url)(), registrationPayload(['submit' => true]))
+        ->postJson(($this->url)(), registrationPayload(['submit' => true]))
         ->assertRedirect();
 
     $row = PropertyRegistration::query()->sole();
@@ -216,7 +217,7 @@ it('stops an unverified owner at submission with a friendly 422 (BR-14)', functi
     $this->ownerProfile->forceFill(['phone_verified_at' => null])->save();
 
     actingAs($this->ownerUser)
-        ->post(($this->url)(), registrationPayload(['submit' => true]))
+        ->postJson(($this->url)(), registrationPayload(['submit' => true]))
         ->assertStatus(422)
         ->assertJsonValidationErrors(['owner_profile_id']);
 
@@ -241,11 +242,11 @@ it('confines owners to their own registrations (404 on somebody else’s)', func
     ]);
 
     actingAs($otherOwner)->get(($this->url)("/{$registration->id}"))->assertStatus(404);
-    actingAs($otherOwner)->post(($this->url)("/{$registration->id}/withdraw"))->assertStatus(404);
+    actingAs($otherOwner)->postJson(($this->url)("/{$registration->id}/withdraw"))->assertStatus(404);
 
     // The owner themself can view and withdraw their own submission.
     actingAs($this->ownerUser)->get(($this->url)("/{$registration->id}"))->assertOk();
-    actingAs($this->ownerUser)->post(($this->url)("/{$registration->id}/withdraw"))->assertRedirect();
+    actingAs($this->ownerUser)->postJson(($this->url)("/{$registration->id}/withdraw"))->assertRedirect();
     expect($registration->refresh()->status->value)->toBe('withdrawn');
 });
 
@@ -273,11 +274,11 @@ it('keeps the registration queue branch-scoped by derived assignment in the payl
 });
 
 it('drives the whole approval flow over HTTP with the property code in the response context', function () {
-    actingAs($this->ownerUser)->post(($this->url)(), registrationPayload(['submit' => true]))->assertRedirect();
+    actingAs($this->ownerUser)->postJson(($this->url)(), registrationPayload(['submit' => true]))->assertRedirect();
     $registration = PropertyRegistration::query()->sole();
 
-    actingAs($this->manager)->post(($this->url)("/{$registration->id}/review"))->assertRedirect();
-    actingAs($this->manager)->post(($this->url)("/{$registration->id}/approve"))->assertRedirect();
+    actingAs($this->manager)->postJson(($this->url)("/{$registration->id}/review"))->assertRedirect();
+    actingAs($this->manager)->postJson(($this->url)("/{$registration->id}/approve"))->assertRedirect();
 
     $registration->refresh();
     expect($registration->status->value)->toBe('approved')

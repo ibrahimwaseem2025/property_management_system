@@ -7,7 +7,8 @@ use App\Domains\Property\Models\Property;
 use App\Domains\Property\Models\PropertyRegistration;
 use Database\Seeders\ModuleSeeder;
 use Database\Seeders\RoleAndPermissionSeeder;
-use Illuminate\Support\Facades\Relation;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Spatie\Permission\PermissionRegistrar;
 
 use function Pest\Laravel\seed;
 
@@ -92,9 +93,12 @@ it('lets a permitted user pass the policy gate for a same-workspace property and
 
     $policy = new App\Domains\Property\Policies\PropertyPolicy;
 
-    expect($policy->view($manager, $property))->toBeTrue()
-        ->and($policy->manage($manager, $property))->toBeTrue()
-        ->and($policy->verify($manager, $property))->toBeTrue();
+    // Permission checks resolve against the Spatie team (workspace) context.
+    app(PermissionRegistrar::class)->setPermissionsTeamId($workspace->id);
+
+    expect($policy->view($manager, $property, $workspace))->toBeTrue()
+        ->and($policy->manage($manager, $property, $workspace))->toBeTrue()
+        ->and($policy->verify($manager, $property, $workspace))->toBeTrue();
 
     // A foreign workspace's property is never visible — the policy denies
     // regardless of the actor's permissions (the controller 404s on it).
@@ -107,6 +111,6 @@ it('lets a permitted user pass the policy gate for a same-workspace property and
         'created_by_user_id' => $manager->id,
     ]);
 
-    expect($policy->view($manager, $foreignProperty))->toBeFalse()
-        ->and($policy->manage($manager, $foreignProperty))->toBeFalse();
+    expect($policy->view($manager, $foreignProperty, $workspace))->toBeFalse()
+        ->and($policy->manage($manager, $foreignProperty, $workspace))->toBeFalse();
 });

@@ -14,6 +14,8 @@ use App\Domains\Files\Models\FileItem;
 use App\Domains\Files\Models\FileShare;
 use App\Domains\Modules\Services\ModuleRegistry;
 use App\Domains\Operations\Models\Activity;
+use App\Domains\Property\Models\Property;
+use App\Domains\Property\Models\PropertyRegistration;
 use App\Domains\Profiles\Models\ClientProfile;
 use App\Domains\Profiles\Models\OwnerProfile;
 use App\Domains\Users\Models\PersonalAccessToken;
@@ -76,6 +78,11 @@ class AppServiceProvider extends ServiceProvider
         // `getMorphClass()` keeps returning those exact strings even after the
         // model classes move into app/Domains/* — so existing rows resolve with
         // zero data backfill. When a model moves, only update its VALUE below.
+        // Phase R2 — model policy for the approved-property surface
+        // (PermissionPolicy-style checks + the workspace assertBelongs
+        // backstop). Controllers pass the resolved tenant explicitly.
+        Gate::policy(\App\Domains\Property\Models\Property::class, \App\Domains\Property\Policies\PropertyPolicy::class);
+
         Relation::morphMap([
             'App\\Models\\User' => User::class,
             // KEY stays the historical `App\Models\Tenant` string already stored
@@ -104,6 +111,12 @@ class AppServiceProvider extends ServiceProvider
             // counts resolve via the morph map. Owns no files.
             'owner_profile' => OwnerProfile::class,
             'client_profile' => ClientProfile::class,
+            // Phase R2 property foundation — activity-log subjects +
+            // /admin/modules record counts; `property` is a FileOwner
+            // (documents ride the kit file system), `property_registration`
+            // is the submission workflow record.
+            'property' => Property::class,
+            'property_registration' => PropertyRegistration::class,
         ]);
 
         // Generate absolute URLs from APP_URL rather than the request Host

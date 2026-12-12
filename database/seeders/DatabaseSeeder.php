@@ -40,6 +40,12 @@ class DatabaseSeeder extends Seeder
             // branches + property types).
             PropertyTypeSeeder::class,
             ProfileDemoSeeder::class,
+            // Phase R2: the property foundation demo dataset —
+            // registrations (draft/submitted/approved), the single-unit
+            // Malé apartment, the 3-unit Hulhumalé building, a 60/40
+            // co-ownership and a percentage management agreement (needs
+            // workspaces, branches, coverage, geography, profiles).
+            PropertyDemoSeeder::class,
             // Demo categories first, then equipment files itself under them
             // (EquipmentSeeder assigns each row an equipment_category_id).
             EquipmentCategorySeeder::class,

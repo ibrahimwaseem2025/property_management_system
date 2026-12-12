@@ -15,6 +15,10 @@ use App\Domains\Files\Http\Controllers\FileTrashController;
 use App\Domains\Notifications\Http\Controllers\NotificationController;
 use App\Domains\Profiles\Http\Controllers\ClientProfileController;
 use App\Domains\Profiles\Http\Controllers\OwnerProfileController;
+use App\Domains\Property\Http\Controllers\PropertyController;
+use App\Domains\Property\Http\Controllers\PropertyMediaController;
+use App\Domains\Property\Http\Controllers\PropertyRegistrationController;
+use App\Domains\Property\Http\Controllers\PropertyUnitController;
 use App\Domains\Users\Http\Controllers\AvatarController;
 use App\Domains\Workspaces\Http\Controllers\DashboardController;
 use App\Domains\Workspaces\Http\Controllers\WorkspaceInvitationController;
@@ -276,6 +280,76 @@ Route::middleware('module:client_profile')->group(function (): void {
         ->whereNumber('clientProfile')->name('clients.block');
     Route::delete('/clients/{clientProfile}', [ClientProfileController::class, 'destroy'])
         ->whereNumber('clientProfile')->name('clients.destroy');
+});
+
+// Properties module (Phase R2 property foundation) — the ST-01
+// registration workflow and the approved-property surface. Gated
+// per-request by `module:properties` like every other module. Staff need
+// `view/manage/verify properties` per the access matrix; owners work on
+// their OWN registrations through their workspace-scoped profile
+// (identity-based self-service, no properties permission). Route-model
+// binding resolves under the active workspace; foreign workspaces 404 by
+// the row's own workspace_id.
+Route::middleware('module:properties')->group(function (): void {
+    // Registrations (draft → submitted → under_review → …).
+    Route::get('/property-registrations', [PropertyRegistrationController::class, 'index'])
+        ->name('property-registrations.index');
+    Route::post('/property-registrations', [PropertyRegistrationController::class, 'store'])
+        ->name('property-registrations.store');
+    Route::get('/property-registrations/{propertyRegistration}', [PropertyRegistrationController::class, 'show'])
+        ->whereNumber('propertyRegistration')->name('property-registrations.show');
+    Route::put('/property-registrations/{propertyRegistration}', [PropertyRegistrationController::class, 'update'])
+        ->whereNumber('propertyRegistration')->name('property-registrations.update');
+    Route::delete('/property-registrations/{propertyRegistration}', [PropertyRegistrationController::class, 'destroy'])
+        ->whereNumber('propertyRegistration')->name('property-registrations.destroy');
+
+    Route::post('/property-registrations/{propertyRegistration}/submit', [PropertyRegistrationController::class, 'submit'])
+        ->whereNumber('propertyRegistration')->name('property-registrations.submit');
+    Route::post('/property-registrations/{propertyRegistration}/review', [PropertyRegistrationController::class, 'review'])
+        ->whereNumber('propertyRegistration')->name('property-registrations.review');
+    Route::post('/property-registrations/{propertyRegistration}/approve', [PropertyRegistrationController::class, 'approve'])
+        ->whereNumber('propertyRegistration')->name('property-registrations.approve');
+    Route::post('/property-registrations/{propertyRegistration}/reject', [PropertyRegistrationController::class, 'reject'])
+        ->whereNumber('propertyRegistration')->name('property-registrations.reject');
+    Route::post('/property-registrations/{propertyRegistration}/request-changes', [PropertyRegistrationController::class, 'requestChanges'])
+        ->whereNumber('propertyRegistration')->name('property-registrations.request-changes');
+    Route::post('/property-registrations/{propertyRegistration}/withdraw', [PropertyRegistrationController::class, 'withdraw'])
+        ->whereNumber('propertyRegistration')->name('property-registrations.withdraw');
+
+    // Approved properties + their units and gallery metadata.
+    Route::get('/properties', [PropertyController::class, 'index'])->name('properties.index');
+    Route::get('/properties/{property}', [PropertyController::class, 'show'])
+        ->whereNumber('property')->name('properties.show');
+    Route::put('/properties/{property}', [PropertyController::class, 'update'])
+        ->whereNumber('property')->name('properties.update');
+    Route::patch('/properties/{property}/operational-status', [PropertyController::class, 'updateOperationalStatus'])
+        ->whereNumber('property')->name('properties.operational-status');
+    Route::delete('/properties/{property}', [PropertyController::class, 'destroy'])
+        ->whereNumber('property')->name('properties.destroy');
+
+    Route::post('/properties/{property}/units', [PropertyUnitController::class, 'store'])
+        ->whereNumber('property')->name('properties.units.store');
+    Route::put('/properties/{property}/units/{unit}', [PropertyUnitController::class, 'update'])
+        ->whereNumber('property')->whereNumber('unit')->name('properties.units.update');
+    Route::delete('/properties/{property}/units/{unit}', [PropertyUnitController::class, 'destroy'])
+        ->whereNumber('property')->whereNumber('unit')->name('properties.units.destroy');
+
+    Route::post('/properties/{property}/media', [PropertyMediaController::class, 'store'])
+        ->whereNumber('property')->name('properties.media.store');
+    Route::put('/properties/{property}/media/{media}', [PropertyMediaController::class, 'update'])
+        ->whereNumber('property')->whereNumber('media')->name('properties.media.update');
+    Route::patch('/properties/{property}/media/{media}/primary', [PropertyMediaController::class, 'setPrimary'])
+        ->whereNumber('property')->whereNumber('media')->name('properties.media.primary');
+    Route::delete('/properties/{property}/media/{media}', [PropertyMediaController::class, 'destroy'])
+        ->whereNumber('property')->whereNumber('media')->name('properties.media.destroy');
+
+    // Entity file tree (FileOwner contract): deeds, verification papers,
+    // photos — the property owns the files; property_media rows are the
+    // gallery metadata over them.
+    Route::get('/properties/{property}/files', [EntityFileController::class, 'index'])
+        ->whereNumber('property')->name('properties.files.index');
+    Route::post('/properties/{property}/files', [EntityFileController::class, 'store'])
+        ->whereNumber('property')->name('properties.files.store');
 });
 
 // Workspace-Admin — manage the members of the active workspace. `role:Admin`

@@ -129,7 +129,7 @@ it('adds a unit to an existing property with validated attributes', function () 
     $property = approvedProperty();
 
     actingAs($this->manager)
-        ->post(($this->url)("/{$property->id}/units"), [
+        ->postJson(($this->url)("/{$property->id}/units"), [
             'unit_code' => 'B-2',
             'floor_number' => 2,
             'bedrooms' => 3,
@@ -151,7 +151,7 @@ it('rejects an invalid unit payload (bedrooms < 1, unknown condition)', function
     $property = approvedProperty();
 
     actingAs($this->manager)
-        ->post(($this->url)("/{$property->id}/units"), [
+        ->postJson(($this->url)("/{$property->id}/units"), [
             'unit_code' => '',
             'bedrooms' => 0,
             'furnished_status' => 'kind_of',
@@ -169,7 +169,7 @@ it('updates a unit condition without touching derived occupancy (three-state rul
     ]);
 
     actingAs($this->manager)
-        ->put(($this->url)("/{$property->id}/units/{$unit->id}"), [
+        ->putJson(($this->url)("/{$property->id}/units/{$unit->id}"), [
             'unit_code' => $unit->unit_code,
             'bedrooms' => $unit->bedrooms,
             'furnished_status' => 'unfurnished',
@@ -193,7 +193,7 @@ it('requires manage properties for unit mutations (staff view-only denied, manag
     joinWorkspace($receptionist, $this->workspace, 'Receptionist');
 
     actingAs($receptionist)
-        ->post(($this->url)("/{$property->id}/units"), [
+        ->postJson(($this->url)("/{$property->id}/units"), [
             'unit_code' => 'Z-9', 'bedrooms' => 1, 'furnished_status' => 'unfurnished',
         ])
         ->assertStatus(403);
@@ -204,7 +204,7 @@ it('attaches gallery metadata to a property and orders the rows', function () {
     $file = FileItem::factory()->create(['workspace_id' => $this->workspace->id, 'user_id' => $this->manager->id]);
 
     actingAs($this->manager)
-        ->post(($this->url)("/{$property->id}/media"), [
+        ->postJson(($this->url)("/{$property->id}/media"), [
             'file_item_id' => $file->id,
             'caption' => 'Balcony',
             'display_order' => 1,
@@ -228,7 +228,7 @@ it('prevents two primary images through the endpoint (friendly 422)', function (
     $file = FileItem::factory()->create(['workspace_id' => $this->workspace->id, 'user_id' => $this->manager->id]);
 
     actingAs($this->manager)
-        ->post(($this->url)("/{$property->id}/media"), [
+        ->postJson(($this->url)("/{$property->id}/media"), [
             'file_item_id' => $file->id,
             'is_primary' => true,
         ])
@@ -240,7 +240,7 @@ it('retires a property through the operational lifecycle endpoint', function () 
     $property = approvedProperty();
 
     actingAs($this->manager)
-        ->patch(($this->url)("/{$property->id}/operational-status"), ['operational_status' => 'retired'])
+        ->patchJson(($this->url)("/{$property->id}/operational-status"), ['operational_status' => 'retired'])
         ->assertRedirect();
 
     expect($property->refresh()->operational_status->value)->toBe('retired');
@@ -267,8 +267,8 @@ it('404s foreign-workspace properties, units and media for same-permission staff
     ]);
 
     actingAs($this->manager)->get(($this->url)("/{$foreignProperty->id}"))->assertStatus(404);
-    actingAs($this->manager)->put(($this->url)("/{$foreignProperty->id}/units/{$foreignUnit->id}"), [
+    actingAs($this->manager)->putJson(($this->url)("/{$foreignProperty->id}/units/{$foreignUnit->id}"), [
         'unit_code' => 'X', 'bedrooms' => 1, 'furnished_status' => 'unfurnished',
     ])->assertStatus(404);
-    actingAs($this->manager)->delete(($this->url)("/{$foreignProperty->id}/media/{$foreignMedia->id}"))->assertStatus(404);
+    actingAs($this->manager)->deleteJson(($this->url)("/{$foreignProperty->id}/media/{$foreignMedia->id}"))->assertStatus(404);
 });

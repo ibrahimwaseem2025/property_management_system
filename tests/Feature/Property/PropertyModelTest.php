@@ -33,9 +33,15 @@ function makeProperty(Workspace $workspace, array $attrs = []): Property
 {
     $test = test();
 
+    // The composite FK demands the branch belong to THIS workspace — a
+    // property of the other workspace gets its own branch.
+    $branch = (int) $workspace->id === (int) $test->workspace->id
+        ? $test->branch
+        : Branch::factory()->create(['workspace_id' => $workspace->id]);
+
     return Property::factory()->create([
         'workspace_id' => $workspace->id,
-        'branch_id' => $test->branch->id,
+        'branch_id' => $branch->id,
         'property_type_id' => $test->type->id,
         'island_id' => $test->island->id,
         'created_by_user_id' => $test->staff->id,
@@ -173,6 +179,8 @@ it('rejects invalid unit condition and furnishing values at the model boundary',
     $unit = PropertyUnit::factory()->create([
         'workspace_id' => $property->workspace_id,
         'property_id' => $property->id,
+        'furnished_status' => 'unfurnished',
+        'operational_status' => 'active',
     ]);
 
     expect($unit->operational_status->value)->toBe('active')

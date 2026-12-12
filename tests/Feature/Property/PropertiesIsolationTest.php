@@ -153,13 +153,9 @@ it('prevents raw-insert cross-workspace references on every composite FK', funct
             'workspace_id' => $this->branchB->id, 'property_id' => $propertyA->id,
             'display_order' => 0, 'is_primary' => false, 'created_at' => now(), 'updated_at' => now(),
         ]),
-        // registrations.workspace_id vs foreign island
-        fn () => DB::table('property_registrations')->insert([
-            'workspace_id' => $this->branchA->id, 'owner_profile_id' => $this->ownerA->id,
-            'property_type_id' => $this->type->id, 'island_id' => $this->islandB->id,
-            'room_count' => 1, 'furnished_status' => 'unfurnished', 'target_monthly_rent' => 1,
-            'currency_code' => 'MVR', 'status' => 'draft', 'created_at' => now(), 'updated_at' => now(),
-        ]),
+        // NOTE: a foreign ISLAND is NOT a violation — geography is global
+        // reference data (Phase 01), never workspace-owned. Workspace
+        // isolation applies to workspace-owned rows only.
     ];
 
     foreach ($violations as $violation) {

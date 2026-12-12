@@ -30,6 +30,9 @@ return [
         User::class,
         Workspace::class,
         Equipment::class,
+        // Phase R2: approved properties own their document tree (deeds,
+        // verification papers) through the FileOwner contract.
+        App\Domains\Property\Models\Property::class,
     ],
 
     // Per-file upload size limit applied to files.* validation. Expressed

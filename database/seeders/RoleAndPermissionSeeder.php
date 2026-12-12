@@ -75,6 +75,13 @@ class RoleAndPermissionSeeder extends Seeder
             'view owner sensitive data',
             'view client profiles',
             'manage client profiles',
+            // Properties module (Phase R2). Verification is its own
+            // permission so a "verifier" role can be carved out without
+            // full edit rights (Specialist provisioning: Staff hold all
+            // three per the property-specialist dashboard spec).
+            'view properties',
+            'manage properties',
+            'verify properties',
         ];
 
         foreach ($workspacePermissions as $permission) {
@@ -143,6 +150,9 @@ class RoleAndPermissionSeeder extends Seeder
             'view owner sensitive data',
             'view client profiles',
             'manage client profiles',
+            'view properties',
+            'manage properties',
+            'verify properties',
         ]);
 
         // Staff / Property Specialist: works with tenants and owners day to
@@ -161,6 +171,12 @@ class RoleAndPermissionSeeder extends Seeder
             'view owner profiles',
             'view client profiles',
             'manage client profiles',
+            // Property Specialist provisioning decision (roadmap R2): the
+            // specialist dashboard owns verification queues and property
+            // edits — view + manage + verify.
+            'view properties',
+            'manage properties',
+            'verify properties',
         ]);
 
         // Receptionist: front desk — client intake and lookups. No owner
@@ -172,6 +188,9 @@ class RoleAndPermissionSeeder extends Seeder
             'view owner profiles',
             'view client profiles',
             'manage client profiles',
+            // Front desk sees the property inventory for lookups and
+            // inquiries — view-only (no manage/verify).
+            'view properties',
         ]);
 
         // External audiences — self-service only. They see their own

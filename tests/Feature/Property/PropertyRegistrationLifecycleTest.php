@@ -35,6 +35,7 @@ beforeEach(function () {
     $this->branch = Branch::factory()->create([
         'workspace_id' => $this->workspace->id,
         'name' => 'Malé Branch',
+        'slug' => 'male', // config/properties.php: male → ML (H4R-ML-… codes)
         'is_active' => true,
     ]);
     BranchServiceArea::factory()->create([
@@ -127,7 +128,7 @@ it('approves: under_review → approved creates property + unit + ownership atom
     $ownership = PropertyOwnership::query()->where('property_id', $property->id)->sole();
     expect($ownership->owner_profile_id)->toBe($this->ownerProfile->id)
         ->and((float) $ownership->ownership_percentage)->toBe(100.0)
-        ->and($ownership->valid_from)->toEqual(now()->toDateString())
+        ->and($ownership->valid_from->toDateString())->toBe(now()->toDateString())
         ->and($ownership->valid_until)->toBeNull()
         ->and($ownership->recorded_by_user_id)->toBe($this->staff->id);
 
