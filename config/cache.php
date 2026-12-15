@@ -1,5 +1,8 @@
 <?php
 
+use App\Domains\Users\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 return [
@@ -125,6 +128,9 @@ return [
     |
     */
 
-    'serializable_classes' => false,
+    // Pulse dashboard payloads are Collections of stdClass rows embedding
+    // resolved User models and CarbonImmutable timestamps; allowlist exactly
+    // those data-container classes.
+    'serializable_classes' => [Collection::class, stdClass::class, User::class, CarbonImmutable::class],
 
 ];

@@ -177,7 +177,7 @@ class PropertyRegistrationController extends Controller
                 'rejection_reason' => $propertyRegistration->rejection_reason,
                 'approved_property' => $propertyRegistration->approvedProperty?->only(['id', 'property_code', 'name']),
             ],
-            'history' => $propertyRegistration->history()->orderBy('id')->get()->map(fn ($row): array => [
+            'history' => $propertyRegistration->history()->with('changer')->orderBy('id')->get()->map(fn ($row): array => [
                 'id' => $row->id,
                 'old_status' => $row->old_status,
                 'new_status' => $row->new_status,
