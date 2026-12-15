@@ -397,8 +397,6 @@ it('allocates LST-<branch>-00001 style listing references from the workspace seq
 it('keeps listing references unique within the workspace', function () {
     $listing = draftListing();
 
-    expect($listing->listing_reference)->toMatch('/^LST-ML-\d{5}$/');
-
     // The workspace unique on listing_reference rejects a collision.
     PropertyListing::factory()->forUnit(listableUnit())->create([
         'listing_reference' => $listing->listing_reference,

@@ -323,6 +323,7 @@ class ModuleRegistry
             'owner_profile' => (bool) config('owner_profile.enabled', true),
             'client_profile' => (bool) config('client_profile.enabled', true),
             'properties' => (bool) config('properties.enabled', true),
+            'listings' => (bool) config('listings.enabled', true),
         ];
     }
 }

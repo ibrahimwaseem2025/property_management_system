@@ -82,6 +82,14 @@ class RoleAndPermissionSeeder extends Seeder
             'view properties',
             'manage properties',
             'verify properties',
+            // Listings module (Phase R3). Publication approval is its own
+            // permission: Staff prepare and edit offers, but the decision
+            // to put an offer live (approved_by stamped) is manager-level.
+            // Owner/Client portal access is identity-based self-service —
+            // no listings permission involved.
+            'view listings',
+            'manage listings',
+            'publish listings',
         ];
 
         foreach ($workspacePermissions as $permission) {
@@ -153,6 +161,11 @@ class RoleAndPermissionSeeder extends Seeder
             'view properties',
             'manage properties',
             'verify properties',
+            // Branch Manager runs the full listing pipeline: prepares,
+            // edits, and approves publication (approved_by stamped).
+            'view listings',
+            'manage listings',
+            'publish listings',
         ]);
 
         // Staff / Property Specialist: works with tenants and owners day to
@@ -173,10 +186,14 @@ class RoleAndPermissionSeeder extends Seeder
             'manage client profiles',
             // Property Specialist provisioning decision (roadmap R2): the
             // specialist dashboard owns verification queues and property
-            // edits — view + manage + verify.
+            // edits — view + manage + verify. R3 listings: the specialist
+            // prepares and edits offers, but publication approval stays
+            // manager-level (no `publish listings`).
             'view properties',
             'manage properties',
             'verify properties',
+            'view listings',
+            'manage listings',
         ]);
 
         // Receptionist: front desk — client intake and lookups. No owner
@@ -188,9 +205,11 @@ class RoleAndPermissionSeeder extends Seeder
             'view owner profiles',
             'view client profiles',
             'manage client profiles',
-            // Front desk sees the property inventory for lookups and
-            // inquiries — view-only (no manage/verify).
+            // Front desk sees the property inventory and the live listings
+            // for lookups and walk-in inquiries — view-only (no manage/
+            // verify/publish).
             'view properties',
+            'view listings',
         ]);
 
         // External audiences — self-service only. They see their own

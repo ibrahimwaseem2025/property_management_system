@@ -77,6 +77,17 @@ class ModuleSeeder extends Seeder
                 'enabled' => (bool) config('properties.enabled', true),
                 'capabilities' => ['files' => true, 'log' => true],
             ],
+            [
+                // Phase R3 listings and availability: the client-visible
+                // offer of a unit (publication lifecycle + search). Media
+                // stays with the property's gallery (files capability OFF —
+                // listing images ride property_media/file_items).
+                'key' => 'listings',
+                'name' => 'Listings',
+                'morph_alias' => 'property_listing',
+                'enabled' => (bool) config('listings.enabled', true),
+                'capabilities' => ['files' => false, 'log' => true],
+            ],
         ];
 
         foreach ($modules as $module) {

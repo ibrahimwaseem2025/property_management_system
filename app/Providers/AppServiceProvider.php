@@ -12,6 +12,8 @@ use App\Domains\EquipmentCategory\Models\EquipmentCategory;
 use App\Domains\Files\Models\CompanyFileLink;
 use App\Domains\Files\Models\FileItem;
 use App\Domains\Files\Models\FileShare;
+use App\Domains\Listings\Models\PropertyListing;
+use App\Domains\Listings\Policies\ListingPolicy;
 use App\Domains\Modules\Services\ModuleRegistry;
 use App\Domains\Operations\Models\Activity;
 use App\Domains\Profiles\Models\ClientProfile;
@@ -84,6 +86,10 @@ class AppServiceProvider extends ServiceProvider
         // backstop). Controllers pass the resolved tenant explicitly.
         Gate::policy(Property::class, PropertyPolicy::class);
 
+        // Phase R3 — the listing surface (same deny-by-default pattern;
+        // owner self-read rides ListingPolicy::viewOwn via profile ownership).
+        Gate::policy(PropertyListing::class, ListingPolicy::class);
+
         Relation::morphMap([
             'App\\Models\\User' => User::class,
             // KEY stays the historical `App\Models\Tenant` string already stored
@@ -118,6 +124,10 @@ class AppServiceProvider extends ServiceProvider
             // is the submission workflow record.
             'property' => Property::class,
             'property_registration' => PropertyRegistration::class,
+            // Phase R3 listings — activity-log subjects (log name
+            // `property_listing`) + /admin/modules record counts. Owns no
+            // files (the gallery stays with the property).
+            'property_listing' => PropertyListing::class,
         ]);
 
         // Generate absolute URLs from APP_URL rather than the request Host

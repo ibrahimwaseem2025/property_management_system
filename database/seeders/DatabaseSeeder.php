@@ -46,6 +46,11 @@ class DatabaseSeeder extends Seeder
             // co-ownership and a percentage management agreement (needs
             // workspaces, branches, coverage, geography, profiles).
             PropertyDemoSeeder::class,
+            // Phase R3: the listings demo dataset — one published +
+            // available offer on the Malé apartment and one reserved offer
+            // on the Hulhumalé building's unit A-1 (publication walks go
+            // through the real ListingLifecycle; needs PropertyDemoSeeder).
+            ListingDemoSeeder::class,
             // Demo categories first, then equipment files itself under them
             // (EquipmentSeeder assigns each row an equipment_category_id).
             EquipmentCategorySeeder::class,

@@ -5,10 +5,10 @@ declare(strict_types=1);
 use App\Domains\Access\Models\Role;
 use App\Domains\Branches\Models\Branch;
 use App\Domains\Geography\Models\Island;
-use App\Domains\Modules\Models\Module;
-use App\Domains\Modules\Services\ModuleRegistry;
 use App\Domains\Listings\Models\PropertyListing;
 use App\Domains\Listings\Policies\ListingPolicy;
+use App\Domains\Modules\Models\Module;
+use App\Domains\Modules\Services\ModuleRegistry;
 use App\Domains\Profiles\Models\OwnerProfile;
 use App\Domains\Property\Models\Property;
 use App\Domains\Property\Models\PropertyType;
@@ -19,6 +19,7 @@ use Database\Seeders\ModuleSeeder;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
+use Spatie\Permission\PermissionRegistrar;
 
 use function Pest\Laravel\seed;
 
@@ -112,6 +113,9 @@ it('lets a permitted user pass the policy gate for a same-workspace listing and 
     $listing = policyListing($workspace, OwnerProfile::factory()->active()->create(['workspace_id' => $workspace->id]));
 
     $policy = new ListingPolicy;
+
+    // Permission checks resolve against the Spatie team (workspace) context.
+    app(PermissionRegistrar::class)->setPermissionsTeamId($workspace->id);
 
     // Permission checks resolve against the listing's own workspace.
     expect($policy->view($manager, $listing, $workspace))->toBeTrue()

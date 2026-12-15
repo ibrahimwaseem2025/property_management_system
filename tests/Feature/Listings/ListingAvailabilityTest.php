@@ -162,6 +162,10 @@ it('silently discards staff-style mass assignment of both status columns', funct
         'published_at' => now(),
     ]);
 
+    // The dropped assignments never reach the row: the DB defaults apply
+    // (draft + available), and the instance agrees once refreshed.
+    $listing->refresh();
+
     expect($listing->publication_status)->toBe(ListingPublicationStatus::Draft)
         ->and($listing->availability_status)->toBe(ListingAvailabilityStatus::Available)
         ->and($listing->published_at)->toBeNull();
@@ -177,8 +181,10 @@ it('exposes no availability setter on the lifecycle or the model', function () {
     // method that accepts/writes ListingAvailabilityStatus — R4 (reserved)
     // and R6 (rented/available) own that column through their own services.
     foreach ([ListingLifecycle::class, PropertyListing::class] as $class) {
-        $setters = (new ReflectionClass($class))->getMethods(ReflectionMethod::IS_PUBLIC)
+        $setters = collect((new ReflectionClass($class))->getMethods(ReflectionMethod::IS_PUBLIC))
             ->filter(fn (ReflectionMethod $m) => str_contains(strtolower($m->getName()), 'availab'))
+            // Query scopes filter search results — they are not writers.
+            ->reject(fn (ReflectionMethod $m) => str_starts_with($m->getName(), 'scope'))
             ->map(fn (ReflectionMethod $m) => $m->getName())
             ->values();
 

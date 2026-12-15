@@ -91,7 +91,11 @@ it('keeps the full walk with actor and reason, in chronological order', function
         'reason' => 'owner holiday',
     ]);
 
-    $walk = ListingStatusHistory::query()->where('listing_id', $this->listing->id)->orderBy('id')->get();
+    $walk = ListingStatusHistory::query()
+        ->with('changer')
+        ->where('listing_id', $this->listing->id)
+        ->orderBy('id')
+        ->get();
 
     expect($walk)->toHaveCount(2)
         ->and($walk[0]->new_status)->toBe('published')

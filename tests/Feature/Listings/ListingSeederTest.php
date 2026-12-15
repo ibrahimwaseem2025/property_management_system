@@ -104,7 +104,13 @@ it('documents both listings in the status history', function () {
     foreach ($listings as $listing) {
         $walk = ListingStatusHistory::query()->where('listing_id', $listing->id)->orderBy('id')->pluck('new_status');
 
-        expect($walk->all())->toBe(['published']);
+        // The publication walk is always recorded; the reserved offer
+        // carries the documented reservation stamp on top.
+        expect($walk->all())->toBe(
+            $listing->availability_status === ListingAvailabilityStatus::Reserved
+                ? ['published', 'reserved']
+                : ['published'],
+        );
 
         if ($listing->availability_status === ListingAvailabilityStatus::Reserved) {
             // The reservation is a documented dataset decision, not silence.

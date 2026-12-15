@@ -72,6 +72,7 @@ function makeListing(
     $unit = PropertyUnit::factory()->create([
         'workspace_id' => $workspace->id,
         'property_id' => $property->id,
+        'unit_code' => 'A-1', // pinned: the factory's random code can collide
     ]);
     PropertyOwnership::factory()->create([
         'workspace_id' => $workspace->id,
@@ -197,6 +198,7 @@ it('allows the same listing_reference in two different workspaces', function () 
     $unitB2 = PropertyUnit::factory()->create([
         'workspace_id' => $this->wsB->id,
         'property_id' => $this->publishedB->property_id,
+        'unit_code' => 'B-2', // never collides with the factory-made A-1
     ]);
 
     $shared = PropertyListing::factory()->forUnit($unitB2)->create([
