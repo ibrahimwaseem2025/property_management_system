@@ -41,6 +41,14 @@ class AppSetting extends Model
         'default_entity_storage_bytes' => 'integer',
         'max_upload_bytes' => 'integer',
         'chat_max_upload_bytes' => 'integer',
+        // Phase R4/R5/R6 business rules (BR-32 cap, BR-53 term bounds,
+        // UD-17 anonymity threshold, BR-85 reminder windows).
+        'max_open_applications_per_client' => 'integer',
+        'min_lease_term_months' => 'integer',
+        'max_lease_term_months' => 'integer',
+        'viewing_feedback_min_responses' => 'integer',
+        'renewal_reminder_days_first' => 'integer',
+        'renewal_reminder_days_second' => 'integer',
     ];
 
     public static function current(): self
@@ -73,6 +81,15 @@ class AppSetting extends Model
             'max_upload_bytes' => 50 * 1024 * 1024,
             // 10 MB per chat attachment out of the box.
             'chat_max_upload_bytes' => 10 * 1024 * 1024,
+            // Phase R4-R6 business rules. The columns exist from the
+            // additive settings migration on; the defaults only kick in on
+            // first create (fresh installs).
+            'max_open_applications_per_client' => 5,   // BR-32 / UD-07
+            'min_lease_term_months' => 1,              // BR-53
+            'max_lease_term_months' => 120,            // BR-53
+            'viewing_feedback_min_responses' => 3,     // BR-46 / UD-17
+            'renewal_reminder_days_first' => 60,       // BR-85
+            'renewal_reminder_days_second' => 30,      // BR-85
         ])->getAttributes());
 
         return (new self)->newFromBuilder($attributes);

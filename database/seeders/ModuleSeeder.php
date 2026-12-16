@@ -88,6 +88,28 @@ class ModuleSeeder extends Seeder
                 'enabled' => (bool) config('listings.enabled', true),
                 'capabilities' => ['files' => false, 'log' => true],
             ],
+            [
+                // Phase R4 client acquisition: the inquiry queue, the
+                // matchmaker's recommendations and the application
+                // pipeline. Files ride rental_application/file_items later
+                // (application documents) — the module row stays lean for
+                // now (files OFF, log ON).
+                'key' => 'acquisition',
+                'name' => 'Acquisition',
+                'morph_alias' => 'client_inquiry',
+                'enabled' => (bool) config('acquisition.enabled', true),
+                'capabilities' => ['files' => false, 'log' => true],
+            ],
+            [
+                // Phase R6 leases: the contract pipeline owns its document
+                // tree (generated PDFs + drawn signatures) through the
+                // FileOwner contract — files capability ON, alias `lease`.
+                'key' => 'leases',
+                'name' => 'Leases',
+                'morph_alias' => 'lease',
+                'enabled' => (bool) config('leases.enabled', true),
+                'capabilities' => ['files' => true, 'log' => true],
+            ],
         ];
 
         foreach ($modules as $module) {

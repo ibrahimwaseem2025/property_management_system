@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Equipment\Models\Equipment;
+use App\Domains\Leases\Models\Lease;
 use App\Domains\Property\Models\Property;
 use App\Domains\Users\Models\User;
 use App\Domains\Workspaces\Models\Workspace;
@@ -34,6 +35,9 @@ return [
         // Phase R2: approved properties own their document tree (deeds,
         // verification papers) through the FileOwner contract.
         Property::class,
+        // Phase R6: leases own their contract tree (generated PDFs,
+        // drawn signature images) through the FileOwner contract.
+        Lease::class,
     ],
 
     // Per-file upload size limit applied to files.* validation. Expressed

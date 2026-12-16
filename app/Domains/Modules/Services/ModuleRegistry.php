@@ -324,6 +324,8 @@ class ModuleRegistry
             'client_profile' => (bool) config('client_profile.enabled', true),
             'properties' => (bool) config('properties.enabled', true),
             'listings' => (bool) config('listings.enabled', true),
+            'acquisition' => (bool) config('acquisition.enabled', true),
+            'leases' => (bool) config('leases.enabled', true),
         ];
     }
 }
