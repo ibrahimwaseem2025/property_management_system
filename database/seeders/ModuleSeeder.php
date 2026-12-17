@@ -121,6 +121,17 @@ class ModuleSeeder extends Seeder
                 'enabled' => (bool) config('finance.enabled', true),
                 'capabilities' => ['files' => true, 'log' => true],
             ],
+            [
+                // Phase R8 maintenance: the ST-07 repair pipeline. The
+                // request owns its photo/document tree (UC-17 report
+                // photos) through the FileOwner contract — files ON,
+                // alias `maintenance_request`.
+                'key' => 'maintenance',
+                'name' => 'Maintenance',
+                'morph_alias' => 'maintenance_request',
+                'enabled' => (bool) config('maintenance.enabled', true),
+                'capabilities' => ['files' => true, 'log' => true],
+            ],
         ];
 
         foreach ($modules as $module) {

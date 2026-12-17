@@ -117,6 +117,15 @@ class RoleAndPermissionSeeder extends Seeder
             'manage deposits',
             'manage fees',
             'approve payouts',
+            // Maintenance (Phase R8): the ST-07 repair lane. Recording a
+            // cost and approving it ride the same operational permission —
+            // the four-eyes rule (no self-approval) lives in the
+            // MaintenanceLifecycle service. Portal submission is
+            // identity-based (BR-80): Owner/Client hold NO maintenance
+            // permission; the Receptionist reads (the matrix's R).
+            'view maintenance',
+            'manage maintenance',
+            'record maintenance costs',
         ];
 
         foreach ($workspacePermissions as $permission) {
@@ -212,6 +221,11 @@ class RoleAndPermissionSeeder extends Seeder
             'manage deposits',
             'manage fees',
             'approve payouts',
+            // R8: the Branch Manager runs the repair lane end to end,
+            // including the four-eyes cost approvals.
+            'view maintenance',
+            'manage maintenance',
+            'record maintenance costs',
         ]);
 
         // Staff / Property Specialist: works with tenants and owners day to
@@ -261,6 +275,11 @@ class RoleAndPermissionSeeder extends Seeder
             'manage allocations',
             'manage deposits',
             'manage fees',
+            // R8: the Specialist works the ST-07 lane (triage, assign,
+            // updates, costs) — the cost four-eyes stays service-level.
+            'view maintenance',
+            'manage maintenance',
+            'record maintenance costs',
         ]);
 
         // Receptionist: front desk — client intake and lookups. No owner
@@ -288,6 +307,9 @@ class RoleAndPermissionSeeder extends Seeder
             // R6: the front desk sees the lease calendar for hand-offs —
             // view-only (no manage/approve).
             'view leases',
+            // R8: the matrix's R on maintenance — the desk can READ the
+            // repair lane (lookups, hand-offs) but not manage it.
+            'view maintenance',
         ]);
 
         // External audiences — self-service only. They see their own

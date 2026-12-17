@@ -12,10 +12,10 @@ use App\Domains\Finance\Services\FeeCalculator;
 use App\Domains\Finance\Services\PaymentRecorder;
 use App\Domains\Finance\Services\PayoutCalculator;
 use App\Domains\Leases\Models\Lease;
-use Spatie\Permission\PermissionRegistrar;
 use App\Domains\Users\Models\User;
 use App\Domains\Workspaces\Models\Workspace;
 use Illuminate\Database\Seeder;
+use Spatie\Permission\PermissionRegistrar;
 
 /**
  * FinanceDemoSeeder — the Phase R7 slice of the integrated development

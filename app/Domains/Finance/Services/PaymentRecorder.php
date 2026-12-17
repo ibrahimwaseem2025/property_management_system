@@ -9,6 +9,7 @@ use App\Domains\Finance\Enums\PaymentMethod;
 use App\Domains\Finance\Enums\PaymentType;
 use App\Domains\Finance\Models\Payment;
 use App\Domains\Leases\Models\Lease;
+use App\Domains\Notifications\Notifications\PaymentRecordedNotification;
 use App\Domains\Property\Enums\SequenceType;
 use App\Domains\Property\Exceptions\AllocationFailed;
 use App\Domains\Property\Services\AllocatedReference;
@@ -18,6 +19,7 @@ use App\Domains\Workspaces\Models\Workspace;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -125,7 +127,48 @@ class PaymentRecorder
             throw $exception;
         }
 
+        // BR-85: a recorded receipt is announced — the client hears their
+        // receipt confirmation, the owner hears money arrived for their
+        // property (never naming the tenant). AFTER the transaction: a
+        // notification failure must not roll the ledger back.
+        if ($type === PaymentType::Payment) {
+            $this->notifyPaymentRecorded($lease, $payment, $recorder);
+        }
+
         return $payment;
+    }
+
+    /**
+     * BR-85 — announce a recorded receipt to the client and the owner
+     * (excluding the recorder). The delivery itself is logged by the
+     * delivery-logged mail channel.
+     */
+    private function notifyPaymentRecorded(Lease $lease, Payment $payment, User $recorder): void
+    {
+        $recipients = collect();
+
+        $recipients->push($lease->clientProfile->user_id);
+        $recipients->push($lease->ownerProfile->user_id);
+
+        $recipients = $recipients
+            ->unique()
+            ->reject(fn ($userId): bool => (int) $userId === (int) $recorder->id)
+            ->values();
+
+        if ($recipients->isEmpty()) {
+            return;
+        }
+
+        $users = User::query()->whereIn('id', $recipients->all())->get();
+
+        if ($users->isNotEmpty()) {
+            Notification::send($users, new PaymentRecordedNotification(
+                $lease,
+                $payment->receipt_number,
+                $payment->amount,
+                $payment->paid_at->toDateString(),
+            ));
+        }
     }
 
     /**

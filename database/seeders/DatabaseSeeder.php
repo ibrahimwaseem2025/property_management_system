@@ -75,6 +75,11 @@ class DatabaseSeeder extends Seeder
             // deposit movements, two monthly payments incl. one partial,
             // agreement-driven fee, month-1 payout approved).
             FinanceDemoSeeder::class,
+            // Phase R8: the maintenance demo dataset — the ACTIVE lease's
+            // client reports a plumbing issue through the REAL ST-07 walk
+            // (triage → assign → public/internal updates → resolved) with
+            // one specialist-recorded, manager-approved cost.
+            MaintenanceDemoSeeder::class,
             // Demo categories first, then equipment files itself under them
             // (EquipmentSeeder assigns each row an equipment_category_id).
             EquipmentCategorySeeder::class,

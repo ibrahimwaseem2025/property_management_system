@@ -37,7 +37,13 @@ use App\Domains\Leases\Services\GotenbergContractPdfEngine;
 use App\Domains\Leases\Services\LocalContractPdfEngine;
 use App\Domains\Listings\Models\PropertyListing;
 use App\Domains\Listings\Policies\ListingPolicy;
+use App\Domains\Maintenance\Models\MaintenanceCost;
+use App\Domains\Maintenance\Models\MaintenanceRequest;
+use App\Domains\Maintenance\Policies\MaintenanceCostPolicy;
+use App\Domains\Maintenance\Policies\MaintenanceRequestPolicy;
 use App\Domains\Modules\Services\ModuleRegistry;
+use App\Domains\Notifications\Models\DeliveryLog;
+use App\Domains\Notifications\Policies\DeliveryLogPolicy;
 use App\Domains\Operations\Models\Activity;
 use App\Domains\Profiles\Models\ClientProfile;
 use App\Domains\Profiles\Models\OwnerProfile;
@@ -140,6 +146,13 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(ManagementFee::class, ManagementFeePolicy::class);
         Gate::policy(OwnerPayout::class, OwnerPayoutPolicy::class);
 
+        // Phase R8 — the maintenance surface (ST-07): staff permissions on
+        // the request (view/manage + costs lane), identity-based portal
+        // self-service; delivery logs are staff/admin read.
+        Gate::policy(MaintenanceRequest::class, MaintenanceRequestPolicy::class);
+        Gate::policy(MaintenanceCost::class, MaintenanceCostPolicy::class);
+        Gate::policy(DeliveryLog::class, DeliveryLogPolicy::class);
+
         // Phase R6 — the contract PDF engine seam: Gotenberg (the kit's
         // own converter) in production; the deterministic local engine in
         // local/test environments — the committed seeder walk exercises
@@ -205,6 +218,11 @@ class AppServiceProvider extends ServiceProvider
             // counts; `owner_payout` is a FileOwner (AR-13 statements ride
             // file_items).
             'owner_payout' => OwnerPayout::class,
+            // Phase R8 maintenance — activity-log subjects + the module
+            // record counts; `maintenance_request` is a FileOwner (the
+            // UC-17 report photos ride file_items). The mediated-chat
+            // context alias rides the same map.
+            'maintenance_request' => MaintenanceRequest::class,
         ]);
 
         // Generate absolute URLs from APP_URL rather than the request Host

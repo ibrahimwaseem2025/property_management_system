@@ -3,6 +3,7 @@
 use App\Domains\Equipment\Models\Equipment;
 use App\Domains\Finance\Models\OwnerPayout;
 use App\Domains\Leases\Models\Lease;
+use App\Domains\Maintenance\Models\MaintenanceRequest;
 use App\Domains\Property\Models\Property;
 use App\Domains\Users\Models\User;
 use App\Domains\Workspaces\Models\Workspace;
@@ -42,6 +43,9 @@ return [
         // Phase R7: owner payouts own their AR-13 statement PDFs (the
         // anonymised owner-facing document) through the FileOwner contract.
         OwnerPayout::class,
+        // Phase R8: maintenance requests own their photo/document trees
+        // (the UC-17 report photos) through the FileOwner contract.
+        MaintenanceRequest::class,
     ],
 
     // Per-file upload size limit applied to files.* validation. Expressed

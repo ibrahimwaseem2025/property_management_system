@@ -3,8 +3,10 @@
 namespace App\Domains\Chat\Http\Controllers;
 
 use App\Domains\Chat\Events\MessageSent;
+use App\Domains\Chat\Exceptions\MediatedConversationBlocked;
 use App\Domains\Chat\Models\Conversation;
 use App\Domains\Chat\Models\Message;
+use App\Domains\Chat\Services\MediatedConversationService;
 use App\Domains\Files\Support\UploadLimits;
 use App\Domains\Notifications\Notifications\NewChatMessageNotification;
 use App\Domains\Users\Models\User;
@@ -17,6 +19,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -234,11 +237,25 @@ class ChatController extends Controller
         $attachIds = $participantIds->push($user->id)->unique()->all();
         $otherUserId = $isGroup ? null : $participantIds->first();
 
+        // BR-84 / AC-9.3 — the mediated-composition gate: a conversation
+        // between portal parties (owner/client profile holders) needs at
+        // least one staff participant who can read everything. The kit's
+        // staff-only chats classify 'internal' and behave exactly as
+        // before; mixed compositions stamp 'mediated'.
+        try {
+            $kind = app(MediatedConversationService::class)->classify(
+                $user,
+                User::on($connection)->whereIn('id', $participantIds)->get(),
+            );
+        } catch (MediatedConversationBlocked $exception) {
+            throw ValidationException::withMessages(['user_ids' => $exception->getMessage()]);
+        }
+
         // Dedupe + create runs inside a single transaction so two concurrent
         // requests for the same direct-chat pair can't both miss and create
         // duplicate conversations. The lockForUpdate on the dedupe read
         // serializes the two requests against the pivot table.
-        [$conversation, $existed] = DB::connection($connection)->transaction(function () use ($title, $isGroup, $user, $attachIds, $otherUserId) {
+        [$conversation, $existed] = DB::connection($connection)->transaction(function () use ($title, $isGroup, $kind, $user, $attachIds, $otherUserId) {
             if ($otherUserId !== null) {
                 $existing = Conversation::where('is_group', false)
                     ->whereHas('users', fn (Builder $q) => $q->where('user_id', $user->id))
@@ -256,6 +273,7 @@ class ChatController extends Controller
             $created = Conversation::create([
                 'title' => $title,
                 'is_group' => $isGroup,
+                'kind' => $kind,
                 'created_by' => $user->id,
             ]);
             $created->users()->attach($attachIds);

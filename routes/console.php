@@ -34,3 +34,9 @@ Schedule::command('app:purge-trashed-file-items')->dailyAt('03:45');
 // Branch Manager's approval).
 Schedule::command('finance:generate-schedules')->dailyAt('02:10');
 Schedule::command('finance:calculate-payouts')->monthlyOn(1, '05:00');
+
+// Phase R8 — the BR-85 renewal reminder sweep: active leases inside the
+// configured windows (defaults 60/30 days before end) are flagged once
+// (the renewal_reminder_sent_at dedupe stamp) and the client + owner are
+// notified through the delivery-logged channels.
+Schedule::command('leases:send-renewal-reminders')->dailyAt('07:30');

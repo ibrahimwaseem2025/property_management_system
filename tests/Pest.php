@@ -8,7 +8,9 @@ use App\Domains\Leases\Services\SignatureService;
 use App\Domains\Listings\Models\PropertyListing;
 use App\Domains\Notifications\Services\MjmlCompiler;
 use App\Domains\Profiles\Models\ClientProfile;
+use App\Domains\Profiles\Models\OwnerProfile;
 use App\Domains\Property\Models\Property;
+use App\Domains\Property\Models\PropertyOwnership;
 use App\Domains\Property\Models\PropertyUnit;
 use App\Domains\Users\Models\User;
 use App\Domains\Workspaces\Models\Workspace;
@@ -228,4 +230,39 @@ function financeActiveLease(array $overrides = []): array
         'monthlySchedules' => $monthlySchedules,
         'advanceSchedule' => $lease->schedules()->where('charge_kind', 'advance_rent')->first(),
     ];
+}
+
+/**
+ * Phase R8 maintenance fixture — the R7 finance walk (a REAL active
+ * lease on a REAL property) plus the property's 100% owner party, so the
+ * BR-80 client/owner gates and the BR-81 branch derivation resolve
+ * against live rows, never factory shortcuts.
+ */
+function maintenanceContext(): array
+{
+    $ctx = financeActiveLease();
+
+    $ownerProfile = OwnerProfile::factory()->active()->inWorkspace($ctx['workspace'])->create();
+    PropertyOwnership::factory()->create([
+        'workspace_id' => $ctx['workspace']->id,
+        'property_id' => $ctx['property']->id,
+        'owner_profile_id' => $ownerProfile->id,
+        'ownership_percentage' => 100,
+        'recorded_by_user_id' => $ctx['staff']->id,
+    ]);
+
+    return array_merge($ctx, ['ownerProfile' => $ownerProfile]);
+}
+
+/**
+ * A well-formed maintenance submission payload for the R8 suites.
+ */
+function maintenanceRequestAttrs(array $overrides = []): array
+{
+    return array_merge([
+        'category' => 'plumbing',
+        'priority' => 'normal',
+        'title' => 'Kitchen sink leaking',
+        'description' => 'Water pools under the sink whenever the tap runs.',
+    ], $overrides);
 }
