@@ -110,6 +110,17 @@ class ModuleSeeder extends Seeder
                 'enabled' => (bool) config('leases.enabled', true),
                 'capabilities' => ['files' => true, 'log' => true],
             ],
+            [
+                // Phase R7 finance: the cash ledger, deposit liability,
+                // agreement-driven fees and the monthly owner payouts. The
+                // payout owns its AR-13 statement PDF through the FileOwner
+                // contract — files ON, alias `owner_payout`.
+                'key' => 'finance',
+                'name' => 'Finance',
+                'morph_alias' => 'owner_payout',
+                'enabled' => (bool) config('finance.enabled', true),
+                'capabilities' => ['files' => true, 'log' => true],
+            ],
         ];
 
         foreach ($modules as $module) {

@@ -8,6 +8,11 @@ use App\Domains\Acquisition\Models\RentalApplication;
 use App\Domains\Branches\Models\Branch;
 use App\Domains\Files\Contracts\FileOwner;
 use App\Domains\Files\Models\Concerns\HasFiles;
+use App\Domains\Finance\Models\ManagementFee;
+use App\Domains\Finance\Models\OwnerPayout;
+use App\Domains\Finance\Models\Payment;
+use App\Domains\Finance\Models\RentSchedule;
+use App\Domains\Finance\Models\SecurityDeposit;
 use App\Domains\Leases\Enums\LeaseStatus;
 use App\Domains\Leases\Exceptions\InvalidLeaseTransition;
 use App\Domains\Listings\Models\PropertyListing;
@@ -289,6 +294,58 @@ class Lease extends Model implements FileOwner
     public function documents(): HasMany
     {
         return $this->hasMany(LeaseDocument::class, 'lease_id');
+    }
+
+    /**
+     * Phase R7 — the receivable rows (advance + monthly rents) written
+     * exclusively by Finance\ScheduleGenerator on the activation seam.
+     *
+     * @return HasMany<RentSchedule, $this>
+     */
+    public function schedules(): HasMany
+    {
+        return $this->hasMany(RentSchedule::class, 'lease_id');
+    }
+
+    /**
+     * Phase R7 — the append-only cash ledger rows for this lease.
+     *
+     * @return HasMany<Payment, $this>
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class, 'lease_id');
+    }
+
+    /**
+     * Phase R7 — the deposit liability container (UNIQUE per lease,
+     * created by the activation seam; movements live in Finance\DepositService).
+     *
+     * @return HasOne<SecurityDeposit, $this>
+     */
+    public function securityDeposit(): HasOne
+    {
+        return $this->hasOne(SecurityDeposit::class, 'lease_id');
+    }
+
+    /**
+     * Phase R7 — the agreement-driven fee rows of this lease.
+     *
+     * @return HasMany<ManagementFee, $this>
+     */
+    public function fees(): HasMany
+    {
+        return $this->hasMany(ManagementFee::class, 'lease_id');
+    }
+
+    /**
+     * Phase R7 — the monthly owner payouts of this lease.
+     *
+     * @return HasMany<OwnerPayout, $this>
+     */
+    public function payouts(): HasMany
+    {
+        return $this->hasMany(OwnerPayout::class, 'lease_id');
     }
 
     /**

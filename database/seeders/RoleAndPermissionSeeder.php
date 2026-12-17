@@ -108,6 +108,15 @@ class RoleAndPermissionSeeder extends Seeder
             'view leases',
             'manage leases',
             'approve leases',
+            // Finance (Phase R7): BR-76 — recording is Specialist/Branch-
+            // Manager grade, Receptionist has NO financial access; the
+            // approval gate (`approve payouts`) is manager-level (BR-74).
+            'view finance',
+            'record payments',
+            'manage allocations',
+            'manage deposits',
+            'manage fees',
+            'approve payouts',
         ];
 
         foreach ($workspacePermissions as $permission) {
@@ -195,6 +204,14 @@ class RoleAndPermissionSeeder extends Seeder
             'view leases',
             'manage leases',
             'approve leases',
+            // R7: the Branch Manager runs the branch's money end to end —
+            // including the BR-74 deposit-refund and payout approval gates.
+            'view finance',
+            'record payments',
+            'manage allocations',
+            'manage deposits',
+            'manage fees',
+            'approve payouts',
         ]);
 
         // Staff / Property Specialist: works with tenants and owners day to
@@ -236,6 +253,14 @@ class RoleAndPermissionSeeder extends Seeder
             // manager-level (no `approve leases` — the four-eyes gate).
             'view leases',
             'manage leases',
+            // R7 (BR-76): the Specialist records payments and works the
+            // allocation/deposit/fee lanes; payout APPROVAL stays
+            // manager-level (no `approve payouts`).
+            'view finance',
+            'record payments',
+            'manage allocations',
+            'manage deposits',
+            'manage fees',
         ]);
 
         // Receptionist: front desk — client intake and lookups. No owner

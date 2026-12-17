@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Equipment\Models\Equipment;
+use App\Domains\Finance\Models\OwnerPayout;
 use App\Domains\Leases\Models\Lease;
 use App\Domains\Property\Models\Property;
 use App\Domains\Users\Models\User;
@@ -38,6 +39,9 @@ return [
         // Phase R6: leases own their contract tree (generated PDFs,
         // drawn signature images) through the FileOwner contract.
         Lease::class,
+        // Phase R7: owner payouts own their AR-13 statement PDFs (the
+        // anonymised owner-facing document) through the FileOwner contract.
+        OwnerPayout::class,
     ],
 
     // Per-file upload size limit applied to files.* validation. Expressed

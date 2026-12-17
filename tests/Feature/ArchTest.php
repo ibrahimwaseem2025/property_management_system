@@ -29,3 +29,11 @@ arch('events live in App\Events namespace')
 arch('mail classes extend Mailable')
     ->expect('App\Mail')
     ->toExtend('Illuminate\Mail\Mailable');
+
+arch('the payment ledger is append-only — Payment is written only inside the Finance domain (NFR-D01)')
+    ->expect('App\Domains\Finance\Models\Payment')
+    ->toOnlyBeUsedIn(['App\Domains\Finance', 'Database\Factories', 'App\Domains\Leases\Models', 'App\Providers']);
+
+arch('the payout calculator owns payout writes — OwnerPayout is written only inside the Finance domain')
+    ->expect('App\Domains\Finance\Models\OwnerPayout')
+    ->toOnlyBeUsedIn(['App\Domains\Finance', 'Database\Factories', 'App\Domains\Leases\Models', 'App\Providers']);

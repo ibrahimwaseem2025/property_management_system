@@ -8,6 +8,8 @@ use App\Domains\Acquisition\Enums\ApplicationStatus;
 use App\Domains\Acquisition\Models\RentalApplication;
 use App\Domains\Acquisition\Services\ApplicationLifecycle;
 use App\Domains\Branches\Models\Branch;
+use App\Domains\Finance\Services\DepositService;
+use App\Domains\Finance\Services\ScheduleGenerator;
 use App\Domains\Leases\Enums\LeaseStatus;
 use App\Domains\Leases\Exceptions\InvalidLeaseTransition;
 use App\Domains\Leases\Models\Lease;
@@ -64,6 +66,8 @@ class LeaseLifecycle
         private readonly ReferenceAllocator $allocator,
         private readonly ApplicationLifecycle $applicationLifecycle,
         private readonly ContractGenerator $contractGenerator,
+        private readonly ScheduleGenerator $scheduleGenerator,
+        private readonly DepositService $depositService,
     ) {}
 
     // ── Drafting ────────────────────────────────────────────────────────────
@@ -423,6 +427,15 @@ class LeaseLifecycle
             }
 
             $this->record($lease, $from, LeaseStatus::Active, $actor, 'Lease activated');
+
+            // ── The R7 financial seam (deviation R6-D1's documented hook) ──
+            // The deposit container (BR-74 liability) and the receivable
+            // rows (BR-70: advance + one monthly rent per term month) come
+            // to life INSIDE the same activation transaction — a lease that
+            // never activates never carries a ledger, and a failed finance
+            // walk rolls the activation back whole.
+            $this->depositService->ensureForLease($lease);
+            $this->scheduleGenerator->generateOnActivation($lease->refresh(), $actor);
         });
     }
 

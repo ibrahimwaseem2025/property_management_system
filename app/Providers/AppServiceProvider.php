@@ -18,6 +18,18 @@ use App\Domains\EquipmentCategory\Models\EquipmentCategory;
 use App\Domains\Files\Models\CompanyFileLink;
 use App\Domains\Files\Models\FileItem;
 use App\Domains\Files\Models\FileShare;
+use App\Domains\Finance\Models\ManagementFee;
+use App\Domains\Finance\Models\OwnerPayout;
+use App\Domains\Finance\Models\Payment;
+use App\Domains\Finance\Models\PaymentAllocation;
+use App\Domains\Finance\Models\RentSchedule;
+use App\Domains\Finance\Models\SecurityDeposit;
+use App\Domains\Finance\Policies\ManagementFeePolicy;
+use App\Domains\Finance\Policies\OwnerPayoutPolicy;
+use App\Domains\Finance\Policies\PaymentAllocationPolicy;
+use App\Domains\Finance\Policies\PaymentPolicy;
+use App\Domains\Finance\Policies\RentSchedulePolicy;
+use App\Domains\Finance\Policies\SecurityDepositPolicy;
 use App\Domains\Leases\Contracts\ContractPdfEngine;
 use App\Domains\Leases\Models\Lease;
 use App\Domains\Leases\Policies\LeasePolicy;
@@ -118,6 +130,16 @@ class AppServiceProvider extends ServiceProvider
         // self-service signing via LeasePolicy (own lease, own signature row).
         Gate::policy(Lease::class, LeasePolicy::class);
 
+        // Phase R7 — the finance surfaces (BR-76: recording/management is
+        // Specialist/Branch-Manager grade; BR-74: deposit refunds ride the
+        // approve gate; BR-77: owner/client self-service is identity-based).
+        Gate::policy(RentSchedule::class, RentSchedulePolicy::class);
+        Gate::policy(Payment::class, PaymentPolicy::class);
+        Gate::policy(PaymentAllocation::class, PaymentAllocationPolicy::class);
+        Gate::policy(SecurityDeposit::class, SecurityDepositPolicy::class);
+        Gate::policy(ManagementFee::class, ManagementFeePolicy::class);
+        Gate::policy(OwnerPayout::class, OwnerPayoutPolicy::class);
+
         // Phase R6 — the contract PDF engine seam: Gotenberg (the kit's
         // own converter) in production; the deterministic local engine in
         // local/test environments — the committed seeder walk exercises
@@ -179,6 +201,10 @@ class AppServiceProvider extends ServiceProvider
             // Phase R6 leases — activity-log subjects + the module record
             // counts; `lease` is a FileOwner (contract PDFs ride file_items).
             'lease' => Lease::class,
+            // Phase R7 finance — activity-log subjects + the module record
+            // counts; `owner_payout` is a FileOwner (AR-13 statements ride
+            // file_items).
+            'owner_payout' => OwnerPayout::class,
         ]);
 
         // Generate absolute URLs from APP_URL rather than the request Host

@@ -326,6 +326,7 @@ class ModuleRegistry
             'listings' => (bool) config('listings.enabled', true),
             'acquisition' => (bool) config('acquisition.enabled', true),
             'leases' => (bool) config('leases.enabled', true),
+            'finance' => (bool) config('finance.enabled', true),
         ];
     }
 }

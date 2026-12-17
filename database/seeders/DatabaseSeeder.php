@@ -70,6 +70,11 @@ class DatabaseSeeder extends Seeder
             // → dual signatures → active) and the offer ends `rented`
             // (needs the acquisition slice's under-review application).
             LeaseDemoSeeder::class,
+            // Phase R7: the finance demo dataset — the ACTIVE lease carries
+            // real money through the REAL finance walks (advance receipt,
+            // deposit movements, two monthly payments incl. one partial,
+            // agreement-driven fee, month-1 payout approved).
+            FinanceDemoSeeder::class,
             // Demo categories first, then equipment files itself under them
             // (EquipmentSeeder assigns each row an equipment_category_id).
             EquipmentCategorySeeder::class,
