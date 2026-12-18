@@ -20,11 +20,14 @@ it('compiles valid MJML to HTML', function () {
     expect($html)->toContain('<!doctype html>');
 });
 
-it('seeds all 18 templates', function () {
+it('seeds all 24 templates', function () {
     $this->seed(EmailTemplateSeeder::class);
 
-    expect(EmailTemplate::count())->toBe(18);
-    expect(EmailTemplate::whereNotNull('compiled_html')->count())->toBe(18);
+    // The R8 housing-communication templates (maintenance-submitted,
+    // payment-recorded, lease-renewal-reminder) add six rows — one per
+    // locale each — on top of the kit's 18.
+    expect(EmailTemplate::count())->toBe(24);
+    expect(EmailTemplate::whereNotNull('compiled_html')->count())->toBe(24);
 });
 
 it('finds template by slug and locale', function () {

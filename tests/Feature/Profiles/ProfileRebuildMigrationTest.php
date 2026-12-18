@@ -24,14 +24,16 @@ beforeEach(function () {
     $this->vault = app(IdentityVault::class);
     $this->seed(RoleAndPermissionSeeder::class); // Owner/Client roles for team attribution
 
-    // Roll the property-foundation + listings wave back with the R1 set —
-    // the down()s rebuild the pre-R1 shapes: owner_profiles regains
-    // id_type/id_number/id_expiry_date and loses the workspace/registry
-    // columns; workspaces/profiles data stays. (Originally the 12 R1
-    // migrations alone; Phase R2 added 8 after them and Phase R3 added 2,
-    // so the wave is now 22 — the semantics are unchanged: everything
-    // after Phase 01 rolls back, then replays forward.)
-    Artisan::call('migrate:rollback', ['--step' => 22]);
+    // Roll the property-foundation + listings + acquisition + viewings +
+    // leases waves back with the R1 set — the down()s rebuild the pre-R1
+    // shapes: owner_profiles regains id_type/id_number/id_expiry_date and
+    // loses the workspace/registry columns; workspaces/profiles data stays.
+    // (Originally the 12 R1 migrations alone; the waves after them are
+    // R2 ×8, R3 ×2, R4 ×9, R5 ×6, R6 ×6, R7 ×9, R8 ×6 and R9 ×1 — 47 — so
+    // the wave is now 59.
+    // The semantics are unchanged: everything after Phase 01 rolls back,
+    // then replays forward.)
+    Artisan::call('migrate:rollback', ['--step' => 59]);
 
     foreach ([
         'create_property_types_table', 'create_identity_registry_table',

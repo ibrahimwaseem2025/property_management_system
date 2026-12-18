@@ -17,6 +17,10 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property string|null $title
  * @property bool $is_group
+ * @property string $kind
+ * @property string|null $context_type
+ * @property int|null $context_id
+ * @property int|null $branch_id
  * @property int|null $created_by
  * @property Carbon|null $last_message_at
  * @property Carbon $created_at
@@ -35,7 +39,7 @@ class Conversation extends Model
         return config('chat.connection', 'pgsql');
     }
 
-    protected $fillable = ['title', 'is_group', 'created_by', 'last_message_at'];
+    protected $fillable = ['title', 'is_group', 'kind', 'context_type', 'context_id', 'branch_id', 'created_by', 'last_message_at'];
 
     protected function casts(): array
     {

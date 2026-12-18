@@ -90,6 +90,42 @@ class RoleAndPermissionSeeder extends Seeder
             'view listings',
             'manage listings',
             'publish listings',
+            // Acquisition module (Phase R4): the inquiry queue is the front
+            // desk's; matches + applications are the specialist's review
+            // lane. Owner/Client portal access is identity-based self-
+            // service — no acquisition permission involved.
+            'view inquiries',
+            'manage inquiries',
+            'manage matches',
+            'manage applications',
+            // Viewings + feedback (Phase R5) extend the acquisition module:
+            // the front desk SCHEDULES, the specialist completes and records
+            // the structured feedback (the BAC matrix lives in the policy).
+            'manage viewings',
+            'record viewing feedback',
+            // Leases (Phase R6): approval is manager-level (BR-52 four-eyes
+            // — the permission is the structural half of the gate).
+            'view leases',
+            'manage leases',
+            'approve leases',
+            // Finance (Phase R7): BR-76 — recording is Specialist/Branch-
+            // Manager grade, Receptionist has NO financial access; the
+            // approval gate (`approve payouts`) is manager-level (BR-74).
+            'view finance',
+            'record payments',
+            'manage allocations',
+            'manage deposits',
+            'manage fees',
+            'approve payouts',
+            // Maintenance (Phase R8): the ST-07 repair lane. Recording a
+            // cost and approving it ride the same operational permission —
+            // the four-eyes rule (no self-approval) lives in the
+            // MaintenanceLifecycle service. Portal submission is
+            // identity-based (BR-80): Owner/Client hold NO maintenance
+            // permission; the Receptionist reads (the matrix's R).
+            'view maintenance',
+            'manage maintenance',
+            'record maintenance costs',
         ];
 
         foreach ($workspacePermissions as $permission) {
@@ -166,6 +202,30 @@ class RoleAndPermissionSeeder extends Seeder
             'view listings',
             'manage listings',
             'publish listings',
+            // R4/R5: the full acquisition lane + viewings and feedback.
+            'view inquiries',
+            'manage inquiries',
+            'manage matches',
+            'manage applications',
+            'manage viewings',
+            'record viewing feedback',
+            // R6: lease approval is the Branch Manager's (BR-52).
+            'view leases',
+            'manage leases',
+            'approve leases',
+            // R7: the Branch Manager runs the branch's money end to end —
+            // including the BR-74 deposit-refund and payout approval gates.
+            'view finance',
+            'record payments',
+            'manage allocations',
+            'manage deposits',
+            'manage fees',
+            'approve payouts',
+            // R8: the Branch Manager runs the repair lane end to end,
+            // including the four-eyes cost approvals.
+            'view maintenance',
+            'manage maintenance',
+            'record maintenance costs',
         ]);
 
         // Staff / Property Specialist: works with tenants and owners day to
@@ -194,6 +254,32 @@ class RoleAndPermissionSeeder extends Seeder
             'verify properties',
             'view listings',
             'manage listings',
+            // R4: the specialist owns matches + applications (and the
+            // inquiry queue beyond the front desk's hand-off).
+            'view inquiries',
+            'manage inquiries',
+            'manage matches',
+            'manage applications',
+            // R5: viewings + feedback recording (completion requires it).
+            'manage viewings',
+            'record viewing feedback',
+            // R6: the specialist prepares leases; APPROVAL stays
+            // manager-level (no `approve leases` — the four-eyes gate).
+            'view leases',
+            'manage leases',
+            // R7 (BR-76): the Specialist records payments and works the
+            // allocation/deposit/fee lanes; payout APPROVAL stays
+            // manager-level (no `approve payouts`).
+            'view finance',
+            'record payments',
+            'manage allocations',
+            'manage deposits',
+            'manage fees',
+            // R8: the Specialist works the ST-07 lane (triage, assign,
+            // updates, costs) — the cost four-eyes stays service-level.
+            'view maintenance',
+            'manage maintenance',
+            'record maintenance costs',
         ]);
 
         // Receptionist: front desk — client intake and lookups. No owner
@@ -210,6 +296,20 @@ class RoleAndPermissionSeeder extends Seeder
             // verify/publish).
             'view properties',
             'view listings',
+            // R4: the front desk runs the inquiry queue (walk-ins are its
+            // bread and butter) — but not the match/application review lane.
+            'view inquiries',
+            'manage inquiries',
+            // R5: the receptionist SCHEDULES viewings; completion and
+            // feedback stay with the specialist (no `record viewing
+            // feedback` — the BAC matrix in ViewingPolicy).
+            'manage viewings',
+            // R6: the front desk sees the lease calendar for hand-offs —
+            // view-only (no manage/approve).
+            'view leases',
+            // R8: the matrix's R on maintenance — the desk can READ the
+            // repair lane (lookups, hand-offs) but not manage it.
+            'view maintenance',
         ]);
 
         // External audiences — self-service only. They see their own

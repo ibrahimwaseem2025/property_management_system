@@ -39,6 +39,9 @@ class DatabaseSeeder extends Seeder
             // client preferences (needs workspace, roles, geography,
             // branches + property types).
             PropertyTypeSeeder::class,
+            // Phase R5: the global viewing-feedback reason vocabulary
+            // (reference rows, no workspace scope).
+            ViewingFeedbackCategorySeeder::class,
             ProfileDemoSeeder::class,
             // Phase R2: the property foundation demo dataset —
             // registrations (draft/submitted/approved), the single-unit
@@ -51,6 +54,32 @@ class DatabaseSeeder extends Seeder
             // on the Hulhumalé building's unit A-1 (publication walks go
             // through the real ListingLifecycle; needs PropertyDemoSeeder).
             ListingDemoSeeder::class,
+            // Phase R4: the acquisition demo dataset — a converted portal
+            // inquiry, a walk-in lead, one match run with two matches and
+            // one application under review (needs the listings foundation;
+            // publishes the building's unit B-1 offer through the real
+            // ListingLifecycle so the match run has two candidates).
+            AcquisitionDemoSeeder::class,
+            // Phase R5: the viewings demo dataset — one completed visit
+            // with the structured feedback (interested + PRICE_HIGH +
+            // owner_summary) and one upcoming appointment (needs the
+            // acquisition slice's clients; rides the real ViewingLifecycle).
+            ViewingDemoSeeder::class,
+            // Phase R6: the lease demo dataset — the Malé application
+            // advances through the REAL lease walk (approval → document v1
+            // → dual signatures → active) and the offer ends `rented`
+            // (needs the acquisition slice's under-review application).
+            LeaseDemoSeeder::class,
+            // Phase R7: the finance demo dataset — the ACTIVE lease carries
+            // real money through the REAL finance walks (advance receipt,
+            // deposit movements, two monthly payments incl. one partial,
+            // agreement-driven fee, month-1 payout approved).
+            FinanceDemoSeeder::class,
+            // Phase R8: the maintenance demo dataset — the ACTIVE lease's
+            // client reports a plumbing issue through the REAL ST-07 walk
+            // (triage → assign → public/internal updates → resolved) with
+            // one specialist-recorded, manager-approved cost.
+            MaintenanceDemoSeeder::class,
             // Demo categories first, then equipment files itself under them
             // (EquipmentSeeder assigns each row an equipment_category_id).
             EquipmentCategorySeeder::class,

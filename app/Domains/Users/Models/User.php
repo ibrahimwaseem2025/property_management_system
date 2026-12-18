@@ -2,6 +2,7 @@
 
 namespace App\Domains\Users\Models;
 
+use App\Domains\Branches\Models\Branch;
 use App\Domains\Chat\Models\Conversation;
 use App\Domains\Chat\Models\Message;
 use App\Domains\Files\Contracts\FileOwner;
@@ -343,6 +344,18 @@ class User extends Authenticatable implements FileOwner, HasLocalePreference, Ha
     {
         return $this->belongsToMany(Workspace::class, 'workspace_user', 'user_id', 'workspace_id')
             ->withTimestamps();
+    }
+
+    /**
+     * The branches this staff member is assigned to (`branch_user` pivot).
+     * Phase R7 finance reads this for branch-scoped ledger visibility
+     * (BR-77: staff only see their branches' money).
+     *
+     * @return BelongsToMany<Branch, $this>
+     */
+    public function branches(): BelongsToMany
+    {
+        return $this->belongsToMany(Branch::class, 'branch_user', 'user_id', 'branch_id');
     }
 
     public function belongsToWorkspace(Workspace $workspace): bool

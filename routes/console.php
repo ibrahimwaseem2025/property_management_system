@@ -27,3 +27,16 @@ Schedule::command('app:snapshot-storage-usage')->dailyAt('03:15');
 
 // Permanently delete file items that have been in the trash for 30+ days.
 Schedule::command('app:purge-trashed-file-items')->dailyAt('03:45');
+
+// Phase R7 — the finance scheduler: the rolling schedule top-up (daily,
+// idempotent — settled/voided periods are never regenerated) and the
+// month-end payout calculation walk (lands `calculated`, waits for the
+// Branch Manager's approval).
+Schedule::command('finance:generate-schedules')->dailyAt('02:10');
+Schedule::command('finance:calculate-payouts')->monthlyOn(1, '05:00');
+
+// Phase R8 — the BR-85 renewal reminder sweep: active leases inside the
+// configured windows (defaults 60/30 days before end) are flagged once
+// (the renewal_reminder_sent_at dedupe stamp) and the client + owner are
+// notified through the delivery-logged channels.
+Schedule::command('leases:send-renewal-reminders')->dailyAt('07:30');

@@ -4,6 +4,12 @@ namespace App\Providers;
 
 use App\Domains\Access\Models\Permission;
 use App\Domains\Access\Models\Role;
+use App\Domains\Acquisition\Models\ClientInquiry;
+use App\Domains\Acquisition\Models\PropertyMatch;
+use App\Domains\Acquisition\Models\RentalApplication;
+use App\Domains\Acquisition\Policies\ClientInquiryPolicy;
+use App\Domains\Acquisition\Policies\PropertyMatchPolicy;
+use App\Domains\Acquisition\Policies\RentalApplicationPolicy;
 use App\Domains\Branches\Models\Branch;
 use App\Domains\Chat\Models\Conversation;
 use App\Domains\Chat\Models\Message;
@@ -12,9 +18,32 @@ use App\Domains\EquipmentCategory\Models\EquipmentCategory;
 use App\Domains\Files\Models\CompanyFileLink;
 use App\Domains\Files\Models\FileItem;
 use App\Domains\Files\Models\FileShare;
+use App\Domains\Finance\Models\ManagementFee;
+use App\Domains\Finance\Models\OwnerPayout;
+use App\Domains\Finance\Models\Payment;
+use App\Domains\Finance\Models\PaymentAllocation;
+use App\Domains\Finance\Models\RentSchedule;
+use App\Domains\Finance\Models\SecurityDeposit;
+use App\Domains\Finance\Policies\ManagementFeePolicy;
+use App\Domains\Finance\Policies\OwnerPayoutPolicy;
+use App\Domains\Finance\Policies\PaymentAllocationPolicy;
+use App\Domains\Finance\Policies\PaymentPolicy;
+use App\Domains\Finance\Policies\RentSchedulePolicy;
+use App\Domains\Finance\Policies\SecurityDepositPolicy;
+use App\Domains\Leases\Contracts\ContractPdfEngine;
+use App\Domains\Leases\Models\Lease;
+use App\Domains\Leases\Policies\LeasePolicy;
+use App\Domains\Leases\Services\GotenbergContractPdfEngine;
+use App\Domains\Leases\Services\LocalContractPdfEngine;
 use App\Domains\Listings\Models\PropertyListing;
 use App\Domains\Listings\Policies\ListingPolicy;
+use App\Domains\Maintenance\Models\MaintenanceCost;
+use App\Domains\Maintenance\Models\MaintenanceRequest;
+use App\Domains\Maintenance\Policies\MaintenanceCostPolicy;
+use App\Domains\Maintenance\Policies\MaintenanceRequestPolicy;
 use App\Domains\Modules\Services\ModuleRegistry;
+use App\Domains\Notifications\Models\DeliveryLog;
+use App\Domains\Notifications\Policies\DeliveryLogPolicy;
 use App\Domains\Operations\Models\Activity;
 use App\Domains\Profiles\Models\ClientProfile;
 use App\Domains\Profiles\Models\OwnerProfile;
@@ -23,6 +52,8 @@ use App\Domains\Property\Models\PropertyRegistration;
 use App\Domains\Property\Policies\PropertyPolicy;
 use App\Domains\Users\Models\PersonalAccessToken;
 use App\Domains\Users\Models\User;
+use App\Domains\Viewings\Models\Viewing;
+use App\Domains\Viewings\Policies\ViewingPolicy;
 use App\Domains\Workspaces\Models\Workspace;
 use App\Domains\Workspaces\Support\WorkspaceContext;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
@@ -90,6 +121,50 @@ class AppServiceProvider extends ServiceProvider
         // owner self-read rides ListingPolicy::viewOwn via profile ownership).
         Gate::policy(PropertyListing::class, ListingPolicy::class);
 
+        // Phase R4 — the acquisition surfaces (inquiry queue, match queue,
+        // application pipeline; the client self-read rides
+        // RentalApplicationPolicy::viewOwn via profile ownership).
+        Gate::policy(ClientInquiry::class, ClientInquiryPolicy::class);
+        Gate::policy(PropertyMatch::class, PropertyMatchPolicy::class);
+        Gate::policy(RentalApplication::class, RentalApplicationPolicy::class);
+
+        // Phase R5 — viewings ride the acquisition module; the owner's read
+        // is the anonymised OwnerInsightsQuery aggregates, not raw rows.
+        Gate::policy(Viewing::class, ViewingPolicy::class);
+
+        // Phase R6 — the lease surface: staff permissions + owner/client
+        // self-service signing via LeasePolicy (own lease, own signature row).
+        Gate::policy(Lease::class, LeasePolicy::class);
+
+        // Phase R7 — the finance surfaces (BR-76: recording/management is
+        // Specialist/Branch-Manager grade; BR-74: deposit refunds ride the
+        // approve gate; BR-77: owner/client self-service is identity-based).
+        Gate::policy(RentSchedule::class, RentSchedulePolicy::class);
+        Gate::policy(Payment::class, PaymentPolicy::class);
+        Gate::policy(PaymentAllocation::class, PaymentAllocationPolicy::class);
+        Gate::policy(SecurityDeposit::class, SecurityDepositPolicy::class);
+        Gate::policy(ManagementFee::class, ManagementFeePolicy::class);
+        Gate::policy(OwnerPayout::class, OwnerPayoutPolicy::class);
+
+        // Phase R8 — the maintenance surface (ST-07): staff permissions on
+        // the request (view/manage + costs lane), identity-based portal
+        // self-service; delivery logs are staff/admin read.
+        Gate::policy(MaintenanceRequest::class, MaintenanceRequestPolicy::class);
+        Gate::policy(MaintenanceCost::class, MaintenanceCostPolicy::class);
+        Gate::policy(DeliveryLog::class, DeliveryLogPolicy::class);
+
+        // Phase R6 — the contract PDF engine seam: Gotenberg (the kit's
+        // own converter) in production; the deterministic local engine in
+        // local/test environments — the committed seeder walk exercises
+        // the REAL generator and must never depend on a network service.
+        // Per-test fakes still win (a later bind replaces this one).
+        $this->app->bind(
+            ContractPdfEngine::class,
+            $this->app->environment('local', 'testing')
+                ? LocalContractPdfEngine::class
+                : GotenbergContractPdfEngine::class,
+        );
+
         Relation::morphMap([
             'App\\Models\\User' => User::class,
             // KEY stays the historical `App\Models\Tenant` string already stored
@@ -128,6 +203,26 @@ class AppServiceProvider extends ServiceProvider
             // `property_listing`) + /admin/modules record counts. Owns no
             // files (the gallery stays with the property).
             'property_listing' => PropertyListing::class,
+            // Phase R4 acquisition — the inquiry queue (the module's primary
+            // record-count subject) and the application pipeline
+            // (`rental_application` is the future file/document alias).
+            'client_inquiry' => ClientInquiry::class,
+            'rental_application' => RentalApplication::class,
+            'property_match' => PropertyMatch::class,
+            // Phase R5 viewings — activity-log subjects (log name `viewing`).
+            'viewing' => Viewing::class,
+            // Phase R6 leases — activity-log subjects + the module record
+            // counts; `lease` is a FileOwner (contract PDFs ride file_items).
+            'lease' => Lease::class,
+            // Phase R7 finance — activity-log subjects + the module record
+            // counts; `owner_payout` is a FileOwner (AR-13 statements ride
+            // file_items).
+            'owner_payout' => OwnerPayout::class,
+            // Phase R8 maintenance — activity-log subjects + the module
+            // record counts; `maintenance_request` is a FileOwner (the
+            // UC-17 report photos ride file_items). The mediated-chat
+            // context alias rides the same map.
+            'maintenance_request' => MaintenanceRequest::class,
         ]);
 
         // Generate absolute URLs from APP_URL rather than the request Host

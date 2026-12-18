@@ -12,6 +12,7 @@ export default defineConfig({
     test: {
         environment: 'happy-dom',
         globals: true,
+        maxWorkers: '50%',
         setupFiles: ['./tests/frontend/setup.ts'],
         include: ['tests/frontend/**/*.{test,spec}.ts'],
         coverage: {

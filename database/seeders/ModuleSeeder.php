@@ -88,6 +88,50 @@ class ModuleSeeder extends Seeder
                 'enabled' => (bool) config('listings.enabled', true),
                 'capabilities' => ['files' => false, 'log' => true],
             ],
+            [
+                // Phase R4 client acquisition: the inquiry queue, the
+                // matchmaker's recommendations and the application
+                // pipeline. Files ride rental_application/file_items later
+                // (application documents) — the module row stays lean for
+                // now (files OFF, log ON).
+                'key' => 'acquisition',
+                'name' => 'Acquisition',
+                'morph_alias' => 'client_inquiry',
+                'enabled' => (bool) config('acquisition.enabled', true),
+                'capabilities' => ['files' => false, 'log' => true],
+            ],
+            [
+                // Phase R6 leases: the contract pipeline owns its document
+                // tree (generated PDFs + drawn signatures) through the
+                // FileOwner contract — files capability ON, alias `lease`.
+                'key' => 'leases',
+                'name' => 'Leases',
+                'morph_alias' => 'lease',
+                'enabled' => (bool) config('leases.enabled', true),
+                'capabilities' => ['files' => true, 'log' => true],
+            ],
+            [
+                // Phase R7 finance: the cash ledger, deposit liability,
+                // agreement-driven fees and the monthly owner payouts. The
+                // payout owns its AR-13 statement PDF through the FileOwner
+                // contract — files ON, alias `owner_payout`.
+                'key' => 'finance',
+                'name' => 'Finance',
+                'morph_alias' => 'owner_payout',
+                'enabled' => (bool) config('finance.enabled', true),
+                'capabilities' => ['files' => true, 'log' => true],
+            ],
+            [
+                // Phase R8 maintenance: the ST-07 repair pipeline. The
+                // request owns its photo/document tree (UC-17 report
+                // photos) through the FileOwner contract — files ON,
+                // alias `maintenance_request`.
+                'key' => 'maintenance',
+                'name' => 'Maintenance',
+                'morph_alias' => 'maintenance_request',
+                'enabled' => (bool) config('maintenance.enabled', true),
+                'capabilities' => ['files' => true, 'log' => true],
+            ],
         ];
 
         foreach ($modules as $module) {

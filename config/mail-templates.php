@@ -229,4 +229,72 @@ return [
         ],
     ],
 
+    // ── Phase R8 (BR-85 / UC-19) — the housing communication templates ──
+
+    'maintenance-submitted' => [
+        'variables' => ['user_name', 'request_title', 'property_name', 'priority', 'category', 'app_name', 'app_url'],
+        'locales' => [
+            'en' => [
+                'name' => 'Maintenance Request Submitted',
+                'subject' => 'Maintenance request: {{ request_title }}',
+                'heading' => 'Hi {{ user_name }},',
+                'body' => "A maintenance request was submitted for {{ property_name }}:\n\n\"{{ request_title }}\" ({{ category }}, {{ priority }} priority).\n\nThe branch team has been notified and will triage it shortly.",
+                'action_text' => 'Open app',
+                'action_url' => '{{ app_url }}',
+            ],
+            'no' => [
+                'name' => 'Vedlikeholdsførespørsel sendt',
+                'subject' => 'Vedlikeholdsførespørsel: {{ request_title }}',
+                'heading' => 'Hei {{ user_name }},',
+                'body' => "En vedlikeholdsførespørsel ble sendt inn for {{ property_name }}:\n\n\"{{ request_title }}\" ({{ category }}, {{ priority }} prioritet).\n\nAvdelingsteamet er varslet og vil behandle den kort.",
+                'action_text' => 'Åpne appen',
+                'action_url' => '{{ app_url }}',
+            ],
+        ],
+    ],
+
+    'payment-recorded' => [
+        'variables' => ['user_name', 'receipt_number', 'amount', 'paid_on', 'property_name', 'app_name', 'app_url'],
+        'locales' => [
+            'en' => [
+                'name' => 'Payment Recorded',
+                'subject' => 'Receipt {{ receipt_number }} — {{ amount }} MVR',
+                'heading' => 'Hi {{ user_name }},',
+                'body' => 'A payment of {{ amount }} MVR was recorded on {{ paid_on }} (receipt {{ receipt_number }}) for {{ property_name }}.',
+                'action_text' => 'Open app',
+                'action_url' => '{{ app_url }}',
+            ],
+            'no' => [
+                'name' => 'Betaling registrert',
+                'subject' => 'Kvittering {{ receipt_number }} — {{ amount }} MVR',
+                'heading' => 'Hei {{ user_name }},',
+                'body' => 'En betaling på {{ amount }} MVR ble registrert {{ paid_on }} (kvittering {{ receipt_number }}) for {{ property_name }}.',
+                'action_text' => 'Åpne appen',
+                'action_url' => '{{ app_url }}',
+            ],
+        ],
+    ],
+
+    'lease-renewal-reminder' => [
+        'variables' => ['user_name', 'lease_reference', 'end_date', 'property_name', 'app_name', 'app_url'],
+        'locales' => [
+            'en' => [
+                'name' => 'Lease Renewal Reminder',
+                'subject' => 'Lease {{ lease_reference }} ends on {{ end_date }}',
+                'heading' => 'Hi {{ user_name }},',
+                'body' => "Lease {{ lease_reference }} for {{ property_name }} ends on {{ end_date }}.\n\nIf you would like to renew, please reach out to the branch team so a renewal agreement can be prepared in good time.",
+                'action_text' => 'Open app',
+                'action_url' => '{{ app_url }}',
+            ],
+            'no' => [
+                'name' => 'Påminnelse om leiefornyelse',
+                'subject' => 'Leieavtale {{ lease_reference }} utløper {{ end_date }}',
+                'heading' => 'Hei {{ user_name }},',
+                'body' => "Leieavtalen {{ lease_reference }} for {{ property_name }} utløper {{ end_date }}.\n\nHvis du ønsker å fornye, ta kontakt med avdelingsteamet i god tid før utløpet.",
+                'action_text' => 'Åpne appen',
+                'action_url' => '{{ app_url }}',
+            ],
+        ],
+    ],
+
 ];
