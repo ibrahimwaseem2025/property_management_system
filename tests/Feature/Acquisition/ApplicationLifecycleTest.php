@@ -277,6 +277,42 @@ it('caps the open applications per client from app_settings (BR-32)', function (
     expect($third->status)->toBe(ApplicationStatus::Submitted);
 });
 
+// ── Legacy AppSetting cache: recovery must not break submissions ────────────
+
+it('submits a 12-month application despite a legacy settings cache missing newer settings', function () {
+    AppSetting::current(); // ensure the singleton row exists with DB defaults
+
+    $attributes = AppSetting::query()->firstOrFail()->getAttributes();
+    unset($attributes['max_open_applications_per_client'], $attributes['min_lease_term_months'], $attributes['max_lease_term_months'], $attributes['viewing_feedback_min_responses'], $attributes['renewal_reminder_days_first'], $attributes['renewal_reminder_days_second']);
+    Cache::forever(AppSetting::CACHE_KEY, $attributes);
+
+    $application = $this->lifecycle->submit($this->listing, $this->client, applicationData());
+
+    expect($application->status)->toBe(ApplicationStatus::Submitted)
+        ->and($application->requested_duration_months)->toBe(12);
+});
+
+it('rejects out-of-bounds durations despite a legacy settings cache', function (int $months) {
+    AppSetting::current();
+
+    $attributes = AppSetting::query()->firstOrFail()->getAttributes();
+    unset($attributes['max_open_applications_per_client'], $attributes['min_lease_term_months'], $attributes['max_lease_term_months'], $attributes['viewing_feedback_min_responses'], $attributes['renewal_reminder_days_first'], $attributes['renewal_reminder_days_second']);
+    Cache::forever(AppSetting::CACHE_KEY, $attributes);
+
+    try {
+        $this->lifecycle->submit($this->listing, $this->client, [
+            ...applicationData(),
+            'requestedDurationMonths' => $months,
+        ]);
+        $this->fail("Expected duration {$months} to be refused");
+    } catch (ValidationException $exception) {
+        expect($exception->errors())->toHaveKey('requested_duration_months');
+    }
+})->with([
+    'zero months' => [0],
+    '121 months' => [121],
+]);
+
 // ── ST-03 review walk ───────────────────────────────────────────────────────
 
 it('walks the ST-03 review transitions with history rows', function () {
