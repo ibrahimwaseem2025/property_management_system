@@ -155,6 +155,29 @@ it('makes every cross-entity FK to an anchored parent composite (no cross-worksp
     expect(implode(' | ', $violations))->toBe('');
 });
 
+it('creates the client_preferences workspace anchor before the composite FKs that use it', function () {
+    $migrations = collect(glob(database_path('migrations/*.php')))
+        ->map(fn (string $path): string => basename($path))
+        ->sort()
+        ->values();
+
+    $anchorIndex = $migrations->search(
+        fn (string $name): bool => str_contains($name, 'add_workspace_anchor_to_client_preferences_table')
+            && str_contains($name, '000150')
+    );
+
+    expect($anchorIndex)->not->toBeFalse();
+
+    foreach (['create_match_runs_table', 'create_property_matches_table'] as $consumer) {
+        $consumerIndex = $migrations->search(
+            fn (string $name): bool => str_contains($name, $consumer)
+        );
+
+        expect($consumerIndex)->not->toBeFalse()
+            ->and($anchorIndex)->toBeLessThan($consumerIndex);
+    }
+});
+
 it('keeps the branch references of branch-scoped money/records composite onto branches', function () {
     // branches IS workspace-anchored — the branch_id columns on the
     // B-scoped tables must ride the composite (workspace_id, branch_id)

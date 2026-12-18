@@ -7,17 +7,27 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Adds the workspace-safety anchor `UNIQUE(workspace_id, id)` to
- * `client_preferences` (FINAL-INTEGRATED-SCHEMA §8 anchor list). The R1
- * migration shipped the table without it; R4's match_runs and
- * property_matches reference the preference rows through composite
- * workspace-safe FKs, which need the anchor to exist. Additive — the
- * composite adds no restriction on existing data (id is already the PK).
+ * Legacy anchor migration, kept for databases that already recorded it.
+ *
+ * The anchor `UNIQUE(workspace_id, id)` on `client_preferences` is now
+ * created earlier by `2026_06_11_000150_add_workspace_anchor_to_client_preferences_table`
+ * so that R4's `match_runs` and `property_matches` composite FKs can be
+ * created after it. This up() is idempotent for fresh installs.
+ *
+ * Rollback ownership: this migration sorts AFTER the child tables, so its
+ * down() runs BEFORE they are dropped. Dropping the anchor here would fail
+ * on PostgreSQL (dependent FK constraint) and would break the children on
+ * SQLite. The drop is owned by `000150::down()`, which runs last in the
+ * normal rollback order. This down() is intentionally a no-op.
  */
 return new class extends Migration
 {
     public function up(): void
     {
+        if (Schema::hasIndex('client_preferences', ['workspace_id', 'id'], 'unique')) {
+            return;
+        }
+
         Schema::table('client_preferences', function (Blueprint $table): void {
             $table->unique(['workspace_id', 'id']);
         });
@@ -25,8 +35,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('client_preferences', function (Blueprint $table): void {
-            $table->dropUnique(['workspace_id', 'id']);
-        });
+        // No-op by design — see the class docblock.
     }
 };
