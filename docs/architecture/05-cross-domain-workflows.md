@@ -157,7 +157,7 @@ sequenceDiagram
 
 ## 5. Planned end-to-end rental lifecycle (R4–R8)
 
-**Purpose:** show the target business chain the assignment describes. Every step below is **Planned** in `docs/IMPLEMENTATION-ROADMAP.md`; none has code in the audited tree.
+**Purpose:** show the target business chain the assignment describes. Every step below was **Planned** at audit time (approved design: `docs/database_schema/SCHEMA-RECONCILIATION.md` §4); the R1–R9 phases have since implemented it — see `docs/phases/*/PHASE-LOG.md`.
 
 ```mermaid
 sequenceDiagram
@@ -203,7 +203,7 @@ sequenceDiagram
 - FR-1 fields on leases: `executing_staff_user_id`, execution date and fixed duration.
 - FR-2: `notification_delivery_logs` records delivery attempts for renewal, rent and maintenance alerts.
 
-**Evidence for planning:** `docs/IMPLEMENTATION-ROADMAP.md` §3 R4–R8; `docs/database_schema/SCHEMA-RECONCILIATION.md` §4.D–§4.I; `docs/database_schema/FINAL-INTEGRATED-SCHEMA.md`.
+**Evidence for planning:** the approved design — `docs/database_schema/SCHEMA-RECONCILIATION.md` §4.D–§4.I; `docs/database_schema/FINAL-INTEGRATED-SCHEMA.md`; implementation record in `docs/phases/*/PHASE-LOG.md`.
 
 ---
 

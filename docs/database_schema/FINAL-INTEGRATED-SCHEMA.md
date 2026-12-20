@@ -4,7 +4,7 @@
 **File:** `phase-02-schema/FINAL-INTEGRATED-SCHEMA.md`
 **Status:** DESIGN DELIVERABLE — complete target schema for the approved business scope. No repository change is authorised by this document.
 **Date:** 2026-12-11
-**Companion documents:** `SCHEMA-RECONCILIATION.md` (why each entity exists / does not), `IMPLEMENTATION-ROADMAP.md` (how it gets built).
+**Companion documents:** `SCHEMA-RECONCILIATION.md` (why each entity exists / does not). Build order and execution record: the phase logs (`docs/phases/*/PHASE-LOG.md`) — the former roadmap file was removed (see `docs/decisions/DECISIONS.md` D-3).
 
 ---
 
@@ -1367,4 +1367,4 @@ The R1 migrations 4–8 (§5) implement precursor M4–M8 exactly: SQLite copy-s
 
 ---
 
-*End of schema specification. Implementation may begin only per `IMPLEMENTATION-ROADMAP.md`, phase by phase, under the project's test-first protocol.*
+*End of schema specification. Implementation proceeded per the approved phase plan (now recorded as the phase logs, `docs/phases/*/PHASE-LOG.md`), phase by phase, under the project's test-first protocol.*

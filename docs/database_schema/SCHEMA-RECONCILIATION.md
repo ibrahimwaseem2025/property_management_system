@@ -5,7 +5,7 @@
 **Status:** DESIGN DELIVERABLE — reconciliation only. No repository change is authorised by this document.
 **Date:** 2026-12-11
 **Code baseline (verified by execution):** branch `phase01-geography` @ `c6fa02d`, working tree clean; base = `origin/dev` tip `c16b7ac` (fetched this session; 3 phase commits ahead of remote, nothing pushed).
-**Companion deliverables:** `FINAL-INTEGRATED-SCHEMA.md` (Deliverable 2), `IMPLEMENTATION-ROADMAP.md` (Deliverable 3).
+**Companion deliverables:** `FINAL-INTEGRATED-SCHEMA.md` (Deliverable 2). The implementation roadmap (Deliverable 3) was superseded by the executed phase logs (`docs/phases/*/PHASE-LOG.md`) and removed from the repository — see `docs/decisions/DECISIONS.md` D-3.
 
 ---
 

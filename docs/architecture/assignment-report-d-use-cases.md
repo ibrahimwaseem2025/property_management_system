@@ -150,7 +150,7 @@ Each use case gives: name, actors, objective, preconditions, trigger, normal flo
 | **Postconditions** | Inquiry recorded and routed; match run and matches persisted; no listing or unit is mutated by matching. |
 | **Business rules** | BR-15: sex and date of birth are never matching criteria. Matching never creates a reservation or lease. Inquiry identification invariant per approved design. |
 | **Status** | **Planned (R4)** — no code exists. |
-| **Evidence** | `docs/IMPLEMENTATION-ROADMAP.md` §3 R4, `docs/database_schema/SCHEMA-RECONCILIATION.md` §4.D |
+| **Evidence** | approved design `docs/database_schema/SCHEMA-RECONCILIATION.md` §4.D; shipped R4 (`docs/phases/*/PHASE-LOG.md`) |
 
 ---
 
@@ -168,7 +168,7 @@ Each use case gives: name, actors, objective, preconditions, trigger, normal flo
 | **Postconditions** | Viewing status and history updated; feedback stored once per viewing; owner-facing aggregates updated. |
 | **Business rules** | BR-41 future scheduling; BR-42 escort rule; BR-44 interested flag; BR-46 feedback rules; owner payload contains summary/counts and never comments or client names. |
 | **Status** | **Planned (R5)** — no code exists. |
-| **Evidence** | `docs/IMPLEMENTATION-ROADMAP.md` §3 R5, `SCHEMA-RECONCILIATION.md` §4.E |
+| **Evidence** | approved design `SCHEMA-RECONCILIATION.md` §4.E; shipped R5 (`docs/phases/*/PHASE-LOG.md`) |
 
 ---
 
@@ -186,7 +186,7 @@ Each use case gives: name, actors, objective, preconditions, trigger, normal flo
 | **Postconditions** | Application exists with status; listing possibly `reserved`; conversion flag only written by lease service later. |
 | **Business rules** | BR-33 open-application cap from `app_settings` with partial unique index. One open application per client per unit. Application review lifecycle ST-03. |
 | **Status** | **Planned (R4)** — no code exists. |
-| **Evidence** | `docs/IMPLEMENTATION-ROADMAP.md` §3 R4, `SCHEMA-RECONCILIATION.md` §4.D |
+| **Evidence** | approved design `SCHEMA-RECONCILIATION.md` §4.D; shipped R4 (`docs/phases/*/PHASE-LOG.md`) |
 
 ---
 
@@ -204,7 +204,7 @@ Each use case gives: name, actors, objective, preconditions, trigger, normal flo
 | **Postconditions** | Active lease with final dual-signed document, immutable after signing; listing rented; deposit and rent schedules exist; audit history complete. |
 | **Business rules** | FR-1 staff ID, date and fixed duration recorded. BR-52 approval gate. BR-54 one live lease per unit (partial unique on PostgreSQL and SQLite). BR-59 renewal successor. BR-85 renewal reminder dedupe. Signature is typed/drawn evidence, not a qualified e-signature certificate. |
 | **Status** | **Planned (R6)** — no code exists. |
-| **Evidence** | `docs/IMPLEMENTATION-ROADMAP.md` §3 R6, `SCHEMA-RECONCILIATION.md` §4.F |
+| **Evidence** | approved design `SCHEMA-RECONCILIATION.md` §4.F; shipped R6 (`docs/phases/*/PHASE-LOG.md`) |
 
 ---
 
@@ -222,7 +222,7 @@ Each use case gives: name, actors, objective, preconditions, trigger, normal flo
 | **Postconditions** | Append-only payment rows and allocations exist; schedules' paid state derived; fee and payout rows reconciled; owner sees anonymised ledger details. |
 | **Business rules** | NFR-D01 append-only money rows; decimal-only arithmetic; no universal management fee rate; allocation caps on both sides; deposit never mixed with rent receivables; owner statement is rendered from payout and items, not stored twice. |
 | **Status** | **Planned (R7)** — no code exists. |
-| **Evidence** | `docs/IMPLEMENTATION-ROADMAP.md` §3 R7, `SCHEMA-RECONCILIATION.md` §4.G |
+| **Evidence** | approved design `SCHEMA-RECONCILIATION.md` §4.G; shipped R7 (`docs/phases/*/PHASE-LOG.md`) |
 
 ---
 
@@ -240,7 +240,7 @@ Each use case gives: name, actors, objective, preconditions, trigger, normal flo
 | **Postconditions** | Request resolved or in progress; visible timeline and costs recorded; delivery log entries for alerts. |
 | **Business rules** | Separate owner/client visibility flags. Chat mediation: no direct owner–client thread (planned R8). Alerts required by FR-2 by email and SMS; SMS provider not chosen yet. |
 | **Status** | **Planned (R8)** — no code exists. FR-2 partially covered by generic notification infrastructure only. |
-| **Evidence** | `docs/IMPLEMENTATION-ROADMAP.md` §3 R8, `SCHEMA-RECONCILIATION.md` §4.H, §4.I; `config/mail-templates.php` for existing generic templates |
+| **Evidence** | approved design `SCHEMA-RECONCILIATION.md` §4.H, §4.I; shipped R8 (`docs/phases/phase_08_maintenance/PHASE-LOG.md`); `config/mail-templates.php` for existing generic templates |
 
 ---
 

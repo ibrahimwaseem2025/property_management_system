@@ -52,7 +52,7 @@ flowchart LR
 ```
 
 **Status:** Implemented for all solid links (database, Redis, mail, Reverb, Fortify auth). The three dashed links are **Planned/Unclear**: no provider is chosen and no integration code exists.
-**Evidence:** `config/fortify.php`, `docker-compose.yml`, `AGENTS.md`, `docs/IMPLEMENTATION-ROADMAP.md` §7 (external provider decisions open).
+**Evidence:** `config/fortify.php`, `docker-compose.yml`, `AGENTS.md`, `docs/database_schema/SCHEMA-RECONCILIATION.md` (external provider decisions open — SMS provider: `docs/decisions/DECISIONS.md` UD-11).
 **Guest note:** the assignment names six roles and does not include Guest. Public routes exist for landing, legal pages, file share links and invitation acceptance (`routes/web.php`).
 
 ---

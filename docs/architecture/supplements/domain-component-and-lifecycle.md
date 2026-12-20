@@ -81,7 +81,7 @@ flowchart TB
     LEASE -. "activates" .-> LIST2
 ```
 
-**Evidence:** roadmap §3 class/service names (`docs/IMPLEMENTATION-ROADMAP.md:106-166`);
+**Evidence:** the shipped domain services (`app/Domains/*/Services/` — lifecycle classes implemented across R2–R8);
 Report B §4 planned tables. **Status: Planned.** These class names are *approved design
 names*, not files — examiners must not be shown this diagram without the dashed/planned
 labelling. If R4 code lands with different names, this diagram is updated, not silently

@@ -13,7 +13,7 @@ Give a single high-level view of the system: the actors who use it, the main bus
 
 ## 2. Notation and scope
 
-- **Notation:** UML 2.5–style conceptual/domain diagram rendered with Mermaid. Boxes are business concepts (not code classes); dashed boxes and dashed lines are planned concepts from `docs/IMPLEMENTATION-ROADMAP.md` and have no code.
+- **Notation:** UML 2.5–style conceptual/domain diagram rendered with Mermaid. Boxes are business concepts (not code classes); dashed boxes and dashed lines are planned concepts (approved design: `docs/database_schema/SCHEMA-RECONCILIATION.md` §4) and had no code at diagram time; the R1–R9 phases have since implemented them (`docs/phases/*/PHASE-LOG.md`).
 - **Rationale:** the assignment does not prescribe a notation. A domain concept map answers "what does the business system contain?" better than a class diagram at this level.
 - **Scope:** the Housing_4_Raajje workspace, its staff and external users, and the platform administrator. Technical infrastructure (Redis, queues) is excluded from the concept view; it is shown in `02-conceptual-and-domain-model.md` §1.
 - **Source authority:** migrations and code in the repository; planned items from the approved roadmap only.
@@ -110,7 +110,7 @@ flowchart TB
 | Property Registration | Owner's submission that is reviewed by staff and converted to a property on approval. | Implemented | `property_registrations`, `PropertyLifecycle` |
 | Property Asset | Approved physical property with rentable units, dated ownership history, management agreement with fee terms, and gallery media. | Implemented | `properties`, `property_units`, `property_ownerships`, `property_management_agreements`, `property_media` |
 | Listing | Offer of one unit to the market with publication and availability axes and rent/lease bounds. | Partially implemented (backend only) | `property_listings`, `ListingLifecycle` |
-| Inquiry and Matching | First-contact inquiries, match runs from client preferences, rental applications. | Planned (R4) | `docs/IMPLEMENTATION-ROADMAP.md` §3 R4 |
+| Inquiry and Matching | First-contact inquiries, match runs from client preferences, rental applications. | Planned (R4); shipped (`docs/phases/*/PHASE-LOG.md`) | approved design `docs/database_schema/SCHEMA-RECONCILIATION.md` §4.D |
 | Viewing and Feedback | Viewing scheduling, completion by staff, standardised feedback reasons and owner-safe summary. | Planned (R5) | Roadmap R5 |
 | Lease and Signature | Lease contract with executing staff, dates, duration, versioned documents and owner/client signatures. | Planned (R6) | Roadmap R6 |
 | Finance | Rent schedules, append-only payments, allocations, deposits, management fees and owner payouts. | Planned (R7) | Roadmap R7 |

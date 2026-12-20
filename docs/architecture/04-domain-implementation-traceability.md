@@ -155,7 +155,7 @@ Legend: ✓ = artefact exists; — = none; "planned" = designed in roadmap, no c
 
 ## 4. Planned domains: where they will connect
 
-The roadmap (`docs/IMPLEMENTATION-ROADMAP.md`) defines what each phase will add to the layers. Summary:
+The approved schema design (`docs/database_schema/FINAL-INTEGRATED-SCHEMA.md`, `SCHEMA-RECONCILIATION.md`) and the phase logs (`docs/phases/*/PHASE-LOG.md`) define what each phase added to the layers. Summary:
 
 | Phase | L1 tables | L2 models | L3 services | L4 permissions / module | L5–L6 surfaces | Status |
 |---|---|---|---|---|---|---|
@@ -185,5 +185,5 @@ No layer for R4–R8 is marked implemented. The only cross-cutting pieces alread
 | Profiles | `docs/phases/phase_02_profiles/profiles.md` + PHASE-LOG |
 | Properties | `docs/phases/phase_03_properties/properties.md` + PHASE-LOG |
 | Listings | `docs/phases/phase_04_listings/listings.md` + PHASE-LOG |
-| Planned R4–R9 | `docs/database_schema/FINAL-INTEGRATED-SCHEMA.md`, `SCHEMA-RECONCILIATION.md`, `docs/IMPLEMENTATION-ROADMAP.md` |
+| Implemented R4–R9 | `docs/database_schema/FINAL-INTEGRATED-SCHEMA.md`, `SCHEMA-RECONCILIATION.md`, `docs/phases/*/PHASE-LOG.md` |
 | Role requirements | `docs/role_requirements/*.md` (pre-implementation specifications) |

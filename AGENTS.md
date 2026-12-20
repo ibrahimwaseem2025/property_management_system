@@ -1,6 +1,16 @@
-# Laravel Starter Kit — agent guide
+# HOUSING_4_RAAJJE — agent guide
 
-An opinionated, batteries-included Laravel starter. Generic foundation — reshape for your domain. This file orients an agent fast; keep it lean and current.
+A Maldivian property-management system (HOUSING_4_RAAJJE) built on the
+batteries-included Laravel starter kit. This file orients an agent fast; keep it lean and current.
+
+## Project map
+
+- **Authoritative decision register:** `docs/decisions/DECISIONS.md` (UD/U/D series — cite it; never fork a new register).
+- **Approved schema:** `docs/database_schema/FINAL-INTEGRATED-SCHEMA.md` + `SCHEMA-RECONCILIATION.md`.
+- **Phase execution record:** `docs/phases/*/PHASE-LOG.md` (deviation registers R*-D*).
+- **Execution evidence:** `docs/updates/` (G-0 + PostgreSQL remediation, repository reconciliation, verification runs).
+- **Role model:** `docs/architecture/03-role-model.md` — per-workspace roles (Admin, Branch Manager, Property Specialist, Receptionist, Owner, Client) seeded by `RoleAndPermissionSeeder`; platform super-user is the `users.is_super_admin` column bypass via `Gate::before`.
+- **Tenancy:** single-database row-level workspaces (the `BelongsToWorkspace` global scope) **plus** branch-level staff authorization through the shared `BranchAccess` service (UD-01 — approved; lands with the W2 patch series). Branch isolation is a separate security boundary from workspace isolation.
 
 ## Stack
 
@@ -62,6 +72,15 @@ Backend code lives in domain modules, **not** flat `app/Http`/`app/Models`. Each
 | `Chat` | `Conversation`, `Message`, `ChatController`, `MessageSent` |
 | `Settings` | `AppSetting`, settings controllers, `EnforceAppSettings` |
 | `Operations` | Admin dashboards (overview/monitoring/backups/storage/system/health), `Activity`, Horizon provider, impersonation |
+| `Geography` | Atoll/island/local-area reference layer, branch service areas, coverage endpoints |
+| `Profiles` | `IdentityRegistry`, owner/client profiles, client preferences (BR-15), backfill tooling |
+| `Property` | Registrations (ST-01), properties, units, ownerships, management agreements, media, sequences |
+| `Listings` | Publication lifecycle (ST-02), availability three-state lockdown, search visibility |
+| `Acquisition` | Inquiries, matchmaker, rental applications (BR-32/BR-33), application review |
+| `Viewings` | Viewing lifecycle (ST-04), escort window (BR-42), feedback (BR-44), owner insights (UD-17) |
+| `Leases` | Lease lifecycle (ST-05), four-eyes approval (BR-52), immutable contract versions + SHA-256 documents, signatures (BR-54) |
+| `Finance` | Rent schedules, append-only payments, allocations, deposits, agreement-driven fees (U5), owner payouts |
+| `Maintenance` | Triage lifecycle (ST-07), BR-82 visibility, four-eyes costs, mediated threads (BR-84), delivery logs (BR-85) |
 
 Global infra stays at the `App\` root: base `App\Http\Controllers\Controller`, global middleware (`HandleInertiaRequests`, `SecurityHeaders`, `RequestId`, `SetLocaleFromUser`, `EnsureUserIsNotBanned`), `AppServiceProvider`.
 
@@ -84,6 +103,8 @@ Global infra stays at the `App\` root: base `App\Http\Controllers\Controller`, g
 - `MjmlCompiler` is faked in `tests/Pest.php` `beforeEach` (real `npx mjml` is slow); the one real-compilation test news up `MjmlCompiler` directly. Don't remove the fake.
 - `Notification::fake()` doesn't persist — seed real notifications via `$user->notify(...)` *before* faking if the code reads `unreadNotifications()`.
 - Use `postJson` (not `post` + `X-Requested-With`) to test validation errors as 422 JSON.
+- The five **integrity suites** (`tests/Feature/Integrity/*`) are schema-doctrine guards (anchor coverage, FK action matrix, partial uniques, orphans, index sanity) — extend them, never bypass them. They introspect via PRAGMA on SQLite and `pg_catalog` on PostgreSQL.
+- PostgreSQL verification runs against a disposable scratch cluster (`DB_CONNECTION=pgsql vendor/bin/pest` — evidence and workflow in `docs/updates/2026-12-19-postgresql-17-verification.md`). Engine-specific code is driver-guarded.
 
 **Localization** — English (`en`) + Norwegian (`no`); translate everything.
 - `t('key')` in `.vue`; update **both** `resources/js/i18n/{en,no}.ts` in the same commit. Group by domain (`admin.users.*`, `common.*`).
@@ -97,7 +118,7 @@ Global infra stays at the `App\` root: base `App\Http\Controllers\Controller`, g
 
 **Auth** — Inertia pages via `App\Domains\Auth\Providers\FortifyServiceProvider`; customizations in `app/Domains/Auth/`. `config('fortify.home')` = `/app` (post-login landing). Flows: login, register, email verify, password reset, 2FA (TOTP + recovery), password confirm. Don't `validateWithBag()` in Fortify actions unless you wire the bag through `useForm()`.
 
-**Roles & permissions** (Spatie, **teams** = workspaces) — seeded `Admin`/`Editor`/`User`; `is_super_admin` is a column bypass (not a role), enforced via `Gate::before`. Roles are per-workspace (team-scoped); assign from a user's show page / workspace members panel.
+**Roles & permissions** (Spatie, **teams** = workspaces) — seeded from the H4R role model (Admin, Branch Manager, Property Specialist, Receptionist, Owner, Client — `docs/architecture/03-role-model.md`); `is_super_admin` is a column bypass (not a role), enforced via `Gate::before`. Roles are per-workspace (team-scoped); Owner/Client access is identity-based and bypasses branch assignment.
 
 **Files + entity documents** — personal files at `/files`, company files at `/files/company`, and **any entity can own a file tree** via the `FileOwner` contract:
 - Adopt `HasFiles` (+ optional `HasFileQuota`), implement `FileOwner`, register a morph alias in `AppServiceProvider`, add the class to `config('files.allowed_owner_types')`, and a route + `<EntityFiles>` browser component. The **Equipment** domain is the reference implementation (gated by `EQUIPMENT_ENABLED`, deletable wholesale); `php artisan make:module <Name>` scaffolds new ones.

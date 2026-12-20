@@ -117,7 +117,7 @@ flowchart LR
 ```
 
 **Status:** **Planned (R4–R8)** — every node. `«extend»`: mediated chat extends the
-maintenance conversation context (roadmap R8, `docs/IMPLEMENTATION-ROADMAP.md:162`);
+maintenance conversation context (shipped R8 — `docs/phases/phase_08_maintenance/PHASE-LOG.md`);
 it is not a standalone client feature yet. FR‑1 sits inside UC11, FR‑2 inside UC12/UC13
 alerts. **Evidence:** roadmap `:102-170`; Report D UC‑08…UC‑13.
 

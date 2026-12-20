@@ -125,7 +125,7 @@ The assignment lists six items, A–F:
 | Property listings and availability | Backend service and tests only; no HTTP endpoints or pages | `app/Domains/Listings`, R3-D2 |
 | Client search | Search scope exists on the listing model; no portal page/endpoint | `PropertyListing::scopeSearchable` |
 | Role-specific dashboards (owner, client, staff, receptionist, branch manager) | Not implemented; only generic workspace/admin dashboards exist | `resources/js/composables/useSidebarItems.ts` |
-| Inquiries, matching, applications | Not implemented (planned R4) | `docs/IMPLEMENTATION-ROADMAP.md` |
+| Inquiries, matching, applications | Not implemented at analysis time; shipped as R4 (`docs/phases/*/PHASE-LOG.md`) | approved design `docs/database_schema/SCHEMA-RECONCILIATION.md` §4.D |
 | Viewings and feedback | Not implemented (planned R5) | Roadmap R5 |
 | Leases, deposits, payments, sign-off, lease timeline | Not implemented (planned R6/R7) | Roadmap R6, R7 |
 | Maintenance requests | Not implemented (planned R8) | Roadmap R8 |

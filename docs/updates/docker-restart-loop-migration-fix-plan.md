@@ -1,7 +1,7 @@
 # Remediation Plan: Docker restart loop + PostgreSQL migration failure
 
 **Project:** HOUSING_4_RAAJJE (Laravel 13, PHP 8.5, Docker Compose, PostgreSQL 17)
-**Plan file:** `.kilo/plans/1797451225396-docker-restart-loop-migration-fix.md`
+**Plan file:** relocated from `.kilo/plans/1797451225396-docker-restart-loop-migration-fix.md` to `docs/updates/docker-restart-loop-migration-fix-plan.md` (H0.1 doc hygiene, 2026-12-19)
 **Status:** PLAN MODE ONLY — read-only investigation complete; no source or DB changes made.
 
 ---

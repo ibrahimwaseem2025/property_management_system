@@ -17,7 +17,7 @@ The package does **not** claim that planned work is implemented. Every diagram, 
 |---|---|
 | **Implemented** | Code, migration and (where applicable) tests exist in the repository. |
 | **Partially implemented** | Some layers exist (for example database and service) but the full user-facing feature does not. |
-| **Planned** | Described in an approved design document (mainly `docs/IMPLEMENTATION-ROADMAP.md` phases R4–R9) but no code exists. |
+| **Planned** | Described in an approved design document (`docs/database_schema/`) but no code exists. Phases R1–R9 are now implemented — see `docs/phases/*/PHASE-LOG.md`. |
 | **Proposed** | This package recommends it; it is not in the code or an approved design. |
 | **Unclear** | Sources conflict or the requirement is undefined. |
 | **Deprecated** | A design that was replaced by a later decision. Do not use it. |
@@ -56,7 +56,7 @@ The package does **not** claim that planned work is implemented. Every diagram, 
 | Property registration workflow, properties, units, ownerships, agreements, media | Implemented | `app/Domains/Property/`, routes in `routes/workspace.php` |
 | Listings (publication lifecycle, search scope, history) | Partially implemented | Models, enum, service, policy, seeder and tests exist; no controller, route or page yet (R3-D2) |
 | Role-specific dashboards from `docs/role_requirements/` | Planned | Only the generic `/dashboard`, `/home` and `/admin` pages exist |
-| Inquiries, matching, applications | Planned (R4) | `docs/IMPLEMENTATION-ROADMAP.md` §3 R4 |
+| Inquiries, matching, applications | Implemented (R4) | `docs/phases/phase_09_validation/PHASE-LOG.md`; design `docs/database_schema/SCHEMA-RECONCILIATION.md` §4.D |
 | Viewings and feedback | Planned (R5) | Roadmap §3 R5 |
 | Leases, contract versions, digital sign-off | Planned (R6) | Roadmap §3 R6 |
 | Rent, payments, deposits, fees, payouts | Planned (R7) | Roadmap §3 R7 |

@@ -2,7 +2,7 @@
 
 **Purpose:** establish what the repository actually contains before modelling. This is the source-of-truth baseline for all other files in this package.
 
-**Audit baseline:** branch `hase03-r2-property-foundation`, HEAD `b210876` ("Phase R3 — phase log, domain doc, data-dictionary §6 analog"). Working tree contains only pre-existing documentation moves (`docs/database_schema/IMPLEMENTATION-ROADMAP.md` → `docs/IMPLEMENTATION-ROADMAP.md`, untracked `docs/project_docs.zip`); this session changed no file outside `docs/architecture/`.
+**Audit baseline:** branch `hase03-r2-property-foundation`, HEAD `b210876` ("Phase R3 — phase log, domain doc, data-dictionary §6 analog"). Working tree contains only pre-existing documentation moves (`docs/database_schema/IMPLEMENTATION-ROADMAP.md` → `docs/IMPLEMENTATION-ROADMAP.md`, untracked `docs/project_docs.zip` — the roadmap file was later removed from the repository; see `docs/decisions/DECISIONS.md` D-3); this session changed no file outside `docs/architecture/`.
 
 ---
 
@@ -16,7 +16,7 @@
 | 4 | `database/seeders/*.php`, `database/factories/*.php` | Seeded roles, modules, demo data | High |
 | 5 | `tests/Feature/**` | Behaviour contracts that are asserted by tests | High |
 | 6 | `docs/phases/**` (PHASE-LOG + domain docs for Phase 1, 2, 01, R1, R2, R3) | Implemented decisions and deviations | High, but historical |
-| 7 | `docs/database_schema/FINAL-INTEGRATED-SCHEMA.md`, `SCHEMA-RECONCILIATION.md`, `docs/IMPLEMENTATION-ROADMAP.md` | Approved design for the remaining schema (R1–R9) | Approved design, not proof of code |
+| 7 | `docs/database_schema/FINAL-INTEGRATED-SCHEMA.md`, `SCHEMA-RECONCILIATION.md` (the roadmap file was removed; the approved design continues in the schema documents and the phase logs — `docs/decisions/DECISIONS.md` D-3) | Approved design for the remaining schema (R1–R9) | Approved design, not proof of code |
 | 8 | `docs/role_requirements/*.md` | Role dashboard specifications and user stories | Requirement wish-list; not proof of code |
 | 9 | `AGENTS.md`, `README.md` | Project conventions and stack | Context |
 
@@ -81,14 +81,14 @@ No branch-level query restriction exists for Branch Managers or Staff. R2-D1 and
 | C4 | Role specs use single-owner property model ("my properties" on owner profile). R2 uses dated multi-owner `property_ownerships` and no owner column on `properties`. | `docs/role_requirements/owner-dashboard.md` vs `docs/phases/phase_03_properties/properties.md` | R2 schema is current; single-owner design is **Deprecated**. |
 | C5 | Role specs ask for property availability toggle and rent/status badges. R2/R3 separate unit condition, publication status and listing availability; no owner write path exists for listing availability in R3. | Role specs vs `app/Domains/Listings` | R3 state model is current. Owner availability control is **Planned / Partially implemented**. |
 | C6 | Role specs and assignment ask for amenities. Reconciliation marks `property_amenities` as not required. | `SCHEMA-RECONCILIATION.md` §4.C | No amenity tables. Assignment feature is **Unclear / Planned**. |
-| C7 | `docs/database_schema/IMPLEMENTATION-ROADMAP.md` was moved to `docs/IMPLEMENTATION-ROADMAP.md` in the working tree. | `git status` | Both paths point to the same roadmap content. This package cites the root path. |
+| C7 | `docs/database_schema/IMPLEMENTATION-ROADMAP.md` was moved to `docs/IMPLEMENTATION-ROADMAP.md` in the working tree. (Historical note: the roadmap file was later removed from the repository — `docs/decisions/DECISIONS.md` D-3.) | `git status` | Both paths point to the same roadmap content. This package cites the root path. |
 | C8 | Phase R3 code (listings) exists on branch named `hase03-r2-property-foundation` with commits `4b78add`, `5251d9f`, `b210876`. | `git log` | Listings are present in the audited tree. Branch naming is historical and does not change status. |
 
 ---
 
 ## 5. Approved design not yet implemented (R4–R9)
 
-From `docs/IMPLEMENTATION-ROADMAP.md` §2–§3. These are **Planned** and have zero code in the audited tree.
+From the approved design documents (§2–§3 of the roadmap file, since removed; the design now lives in `docs/database_schema/SCHEMA-RECONCILIATION.md` §4 and the phase logs). These were **Planned** at audit time and have since been implemented (see `docs/phases/*/PHASE-LOG.md`).
 
 | Phase | Planned domain | Planned new tables |
 |---|---|---|

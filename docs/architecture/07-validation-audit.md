@@ -13,7 +13,7 @@ only md5‑checked (below) and read.
 | # | Check | Method | Result |
 |---|---|---|---|
 | C1 | Existing files untouched | `md5sum` before/after over all 12 pre‑existing `docs/architecture/*.md` | **PASS** — all 12 `OK` |
-| C2 | Working tree otherwise preserved | `git status --short` | **PASS** — identical to session start (`D` roadmap move, `?? docs/IMPLEMENTATION-ROADMAP.md`, `?? docs/architecture/`); no other paths touched |
+| C2 | Working tree otherwise preserved | `git status --short` | **PASS** — identical to session start (`D` roadmap move, `?? docs/IMPLEMENTATION-ROADMAP.md`, `?? docs/architecture/` — the roadmap file was later removed; see `docs/decisions/DECISIONS.md` D-3); no other paths touched |
 | C3 | Markdown fence balance | Python count of `` ``` `` per new file | **PASS** — even in all 5 files |
 | C4 | Mermaid block headers | Python extract of ```mermaid blocks; header must be a known diagram type | **PASS** — 15 blocks: 7 `flowchart`, 8 `stateDiagram-v2`; every header recognised. 0 blocks in `06`/`S4` (tables by design) |
 | C5 | Referenced local paths exist | Python scan of back‑ticked `docs/…​.md` paths in new files; `exists()` test | **PASS** — no missing paths reported |
