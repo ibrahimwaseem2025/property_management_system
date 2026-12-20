@@ -1665,6 +1665,9 @@ export default {
     properties: {
         title: 'Eiendommer',
         subtitle: 'Oversikten over godkjente eiendommer',
+        branch_filter: 'Avdeling',
+        branch_all: 'Alle synlige avdelinger',
+        branch_none_visible: 'Ingen avdeling tildelt deg',
         registrations_title: 'Eiendomsregistreringer',
         registrations_subtitle: 'Leilighetsregistreringsskjemaer — innsendinger under vurdering',
         registrations_empty: 'Ingen registreringer ennå.',

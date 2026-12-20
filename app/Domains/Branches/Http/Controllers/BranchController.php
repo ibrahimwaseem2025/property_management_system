@@ -257,6 +257,17 @@ class BranchController extends Controller
 
         $branch->users()->attach((int) $data['user_id']);
 
+        // H2.1: the branch grant is an authorization change — it is audited
+        // (who granted which staff onto which branch, in which workspace).
+        activity()
+            ->performedOn($branch)
+            ->causedBy($request->user())
+            ->withProperties([
+                'workspace_id' => $workspace->id,
+                'staff_user_id' => (int) $data['user_id'],
+            ])
+            ->log('branch.staff.assigned');
+
         $this->broadcastResourceChanged('branches', 'updated', $branch->id, $workspace->id);
 
         return back()->with('success', __('branch.staff_assigned', ['name' => $branch->name]));
@@ -276,6 +287,15 @@ class BranchController extends Controller
         }
 
         $branch->users()->detach($user->getKey());
+
+        activity()
+            ->performedOn($branch)
+            ->causedBy($request->user())
+            ->withProperties([
+                'workspace_id' => $branch->workspace_id,
+                'staff_user_id' => (int) $user->getKey(),
+            ])
+            ->log('branch.staff.revoked');
 
         $this->broadcastResourceChanged('branches', 'updated', $branch->id, $workspace->id);
 

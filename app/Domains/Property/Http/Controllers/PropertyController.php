@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Property\Http\Controllers;
 
+use App\Domains\Branches\Services\BranchAccess;
 use App\Domains\Property\Models\Property;
 use App\Domains\Property\Policies\PropertyPolicy;
 use App\Domains\Users\Models\User;
@@ -44,11 +45,31 @@ class PropertyController extends Controller
 
         $ownIds = $this->ownPropertyIds($user, $workspace);
 
+        // UD-01 branch isolation (H2.1/H2.2): staff see their branches only,
+        // server-side derived — a frontend branch filter can never widen it.
+        $branchAccess = app(BranchAccess::class);
+        $unrestricted = $canView && $branchAccess->isUnrestricted($user, $workspace->id);
+        $visibleBranchIds = $canView && ! $unrestricted
+            ? $branchAccess->branchIdsFor($user, $workspace->id)
+            : null;
+
         $query = Property::query()
             ->with(['propertyType', 'island', 'branch', 'units'])
             ->when(! $canView && $ownIds->isNotEmpty(), fn (Builder $q) => $q->whereKey($ownIds))
+            ->when($canView && $visibleBranchIds !== null, fn (Builder $q) => $q->whereIn('branch_id', $visibleBranchIds))
             ->when($request->filled('operational_status'), fn (Builder $q) => $q->where('operational_status', (string) $request->string('operational_status')))
-            ->when($request->filled('branch_id'), fn (Builder $q) => $q->where('branch_id', (int) $request->input('branch_id')))
+            ->when($request->filled('branch_id'), function (Builder $q) use ($request, $canView, $visibleBranchIds): void {
+                $requested = (int) $request->input('branch_id');
+
+                if ($canView && $visibleBranchIds !== null) {
+                    // A foreign branch filter yields an empty result, never a leak.
+                    $q->whereIn('branch_id', array_values(array_intersect($visibleBranchIds, [$requested])));
+
+                    return;
+                }
+
+                $q->where('branch_id', $requested);
+            })
             ->when($request->string('q')->toString(), function (Builder $q, string $search): void {
                 $op = DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
                 $like = '%'.addcslashes($search, '%_\\').'%';
@@ -69,9 +90,11 @@ class PropertyController extends Controller
             'properties' => $properties,
             'can_manage' => $user->can('manage properties'),
             'is_owner_view' => ! $canView,
+            'visible_branches' => $canView ? $branchAccess->visibleBranches($user, $workspace->id) : [],
             'filters' => [
                 'q' => $request->string('q')->toString() ?: null,
                 'operational_status' => $request->string('operational_status')->toString() ?: null,
+                'branch_id' => $request->filled('branch_id') ? (int) $request->input('branch_id') : null,
             ],
         ]);
     }

@@ -39,6 +39,10 @@ beforeEach(function () {
         'name' => 'Malé Branch',
         'is_active' => true,
     ]);
+    // UD-01: staff operate from an assigned branch (deny-by-default for the
+    // unassigned) — the fixtures are provisioned the way real staff are.
+    $this->manager->branches()->attach($this->branch->id);
+    $this->staff->branches()->attach($this->branch->id);
     BranchServiceArea::factory()->create([
         'workspace_id' => $this->workspace->id,
         'branch_id' => $this->branch->id,

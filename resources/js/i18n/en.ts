@@ -1667,6 +1667,12 @@ export default {
     properties: {
         title: 'Properties',
         subtitle: 'The approved property inventory',
+        branch_filter: 'Branch',
+        branch_all: 'All visible branches',
+        branch_none_visible: 'No branch assigned to you',
+        branch_filter: 'Branch',
+        branch_all: 'All visible branches',
+        branch_none_visible: 'No branch assigned to you',
         registrations_title: 'Property registrations',
         registrations_subtitle: 'Apartment Registration Forms — submissions under review',
         registrations_empty: 'No registrations yet.',

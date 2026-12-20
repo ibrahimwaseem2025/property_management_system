@@ -36,7 +36,8 @@ const props = defineProps<{
     properties: Paginated<PropertyRow>;
     can_manage: boolean;
     is_owner_view: boolean;
-    filters: { q: string | null; operational_status: string | null };
+    visible_branches: { id: number; name: string }[];
+    filters: { q: string | null; operational_status: string | null; branch_id: number | null };
 }>();
 
 const STATUSES = ['active', 'inactive', 'under_maintenance', 'retired'] as const;
@@ -48,6 +49,19 @@ function reload() {
         {
             q: search.value || undefined,
             operational_status: props.filters.operational_status ?? undefined,
+            branch_id: props.filters.branch_id ?? undefined,
+        },
+        { preserveState: true, preserveScroll: true, replace: true },
+    );
+}
+
+function setBranch(branchId: number | null) {
+    router.get(
+        workspaceUrl('/properties'),
+        {
+            q: search.value || undefined,
+            operational_status: props.filters.operational_status ?? undefined,
+            branch_id: branchId ?? undefined,
         },
         { preserveState: true, preserveScroll: true, replace: true },
     );
@@ -91,7 +105,31 @@ function statusColor(status: string): string {
 
         <PageTitle :title="t('properties.title')" :subtitle="t('properties.subtitle')">
             <template #actions>
-                <div :style="{ display: 'flex', gap: '6px', flexWrap: 'wrap' }">
+                <div :style="{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }">
+                    <!-- H2.2: the branch picker lists ONLY the server-side
+                         visible branches; a stale or foreign selection is
+                         resolved to an empty (never leaking) result. -->
+                    <select
+                        v-if="!props.is_owner_view && props.visible_branches.length > 0"
+                        :value="props.filters.branch_id ?? ''"
+                        :aria-label="t('properties.branch_filter')"
+                        :style="{
+                            border: '1px solid var(--border)',
+                            background: 'transparent',
+                            color: 'var(--fg)',
+                            padding: '3px 10px',
+                            borderRadius: '999px',
+                            fontSize: '11px',
+                            fontFamily: 'inherit',
+                            cursor: 'pointer',
+                        }"
+                        @change="setBranch(($event.target as HTMLSelectElement).value === '' ? null : Number($event.target.value))"
+                    >
+                        <option value="">{{ t('properties.branch_all') }}</option>
+                        <option v-for="branch in props.visible_branches" :key="branch.id" :value="branch.id">
+                            {{ branch.name }}
+                        </option>
+                    </select>
                     <button
                         v-for="status in STATUSES"
                         :key="status"

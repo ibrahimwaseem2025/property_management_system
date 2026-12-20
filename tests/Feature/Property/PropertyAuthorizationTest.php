@@ -91,9 +91,12 @@ it('lets a permitted user pass the policy gate for a same-workspace property and
     $manager = User::factory()->create();
     joinWorkspace($manager, $workspace, 'Branch Manager');
 
+    $propertyBranch = Branch::factory()->createOne(['workspace_id' => $workspace->id]);
+    $manager->branches()->attach($propertyBranch->id);
+
     $property = Property::factory()->create([
         'workspace_id' => $workspace->id,
-        'branch_id' => Branch::factory()->create(['workspace_id' => $workspace->id])->id,
+        'branch_id' => $propertyBranch->id,
         'property_type_id' => PropertyType::factory()->create()->id,
         'island_id' => Island::factory()->create()->id,
         'created_by_user_id' => $manager->id,
