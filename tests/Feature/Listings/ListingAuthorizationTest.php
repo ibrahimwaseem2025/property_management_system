@@ -111,6 +111,10 @@ it('lets a permitted user pass the policy gate for a same-workspace listing and 
     joinWorkspace($manager, $workspace, 'Branch Manager');
 
     $listing = policyListing($workspace, OwnerProfile::factory()->active()->create(['workspace_id' => $workspace->id]));
+    // UD-01: the manager is provisioned on the listing's branch so the
+    // staff permission path passes the branch gate (deny-by-default for
+    // the unassigned).
+    $listing->branch_id !== null && $manager->branches()->attach($listing->branch_id);
 
     $policy = new ListingPolicy;
 

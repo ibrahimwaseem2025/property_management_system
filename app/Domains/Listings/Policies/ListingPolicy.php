@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Listings\Policies;
 
+use App\Domains\Branches\Services\BranchAccess;
 use App\Domains\Listings\Models\PropertyListing;
 use App\Domains\Profiles\Models\OwnerProfile;
 use App\Domains\Users\Models\User;
@@ -38,8 +39,11 @@ class ListingPolicy
      */
     public function view(User $user, PropertyListing $listing, ?Workspace $workspace = null): bool
     {
+        // UD-01: the branch gate rides the STAFF permission path only — the
+        // owner's viewOwn below is identity-based and unaffected.
         return $this->belongsToUserWorkspace($user, $listing, $workspace)
-            && ($user->can('view listings') || $user->can('manage listings'));
+            && ($user->can('view listings') || $user->can('manage listings'))
+            && app(BranchAccess::class)->canAccess($user, $listing->branch_id, $listing->workspace_id);
     }
 
     /**
@@ -47,7 +51,9 @@ class ListingPolicy
      */
     public function manage(User $user, PropertyListing $listing, ?Workspace $workspace = null): bool
     {
-        return $this->belongsToUserWorkspace($user, $listing, $workspace) && $user->can('manage listings');
+        return $this->belongsToUserWorkspace($user, $listing, $workspace)
+            && $user->can('manage listings')
+            && app(BranchAccess::class)->canAccess($user, $listing->branch_id, $listing->workspace_id);
     }
 
     /**
@@ -55,7 +61,9 @@ class ListingPolicy
      */
     public function publish(User $user, PropertyListing $listing, ?Workspace $workspace = null): bool
     {
-        return $this->belongsToUserWorkspace($user, $listing, $workspace) && $user->can('publish listings');
+        return $this->belongsToUserWorkspace($user, $listing, $workspace)
+            && $user->can('publish listings')
+            && app(BranchAccess::class)->canAccess($user, $listing->branch_id, $listing->workspace_id);
     }
 
     /**

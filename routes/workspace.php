@@ -12,6 +12,8 @@ use App\Domains\Files\Http\Controllers\EntityFileController;
 use App\Domains\Files\Http\Controllers\FileItemController;
 use App\Domains\Files\Http\Controllers\FileShareController;
 use App\Domains\Files\Http\Controllers\FileTrashController;
+use App\Domains\Listings\Http\Controllers\ClientListingController;
+use App\Domains\Listings\Http\Controllers\ListingController;
 use App\Domains\Notifications\Http\Controllers\NotificationController;
 use App\Domains\Profiles\Http\Controllers\ClientProfileController;
 use App\Domains\Profiles\Http\Controllers\OwnerProfileController;
@@ -350,6 +352,34 @@ Route::middleware('module:properties')->group(function (): void {
         ->whereNumber('property')->name('properties.files.index');
     Route::post('/properties/{property}/files', [EntityFileController::class, 'store'])
         ->whereNumber('property')->name('properties.files.store');
+});
+
+// Listings module (H3.1 — Phase W3): the ST-02 publication surface for
+// staff (branch-scoped via BranchAccess) and the authenticated CLIENT
+// discovery read (D-4: the public marketplace stays descoped — this is an
+// authenticated surface riding the R3 searchable rules). Route-model
+// binding resolves under the active workspace; foreign workspaces 404.
+Route::middleware('module:listings')->group(function (): void {
+    Route::get('/marketplace', [ClientListingController::class, 'index'])
+        ->middleware('throttle:60,1')
+        ->name('listings.client.index');
+    Route::get('/marketplace/{propertyListing}', [ClientListingController::class, 'show'])
+        ->whereNumber('propertyListing')
+        ->middleware('throttle:60,1')
+        ->name('listings.client.show');
+
+    Route::get('/listings', [ListingController::class, 'index'])
+        ->name('listings.index');
+    Route::get('/listings/{propertyListing}', [ListingController::class, 'show'])
+        ->whereNumber('propertyListing')->name('listings.show');
+    Route::get('/listings/{propertyListing}/history', [ListingController::class, 'statusHistory'])
+        ->whereNumber('propertyListing')->name('listings.history');
+    Route::post('/listings/{propertyListing}/publish', [ListingController::class, 'publish'])
+        ->whereNumber('propertyListing')->middleware('throttle:30,1')->name('listings.publish');
+    Route::post('/listings/{propertyListing}/suspend', [ListingController::class, 'suspend'])
+        ->whereNumber('propertyListing')->middleware('throttle:30,1')->name('listings.suspend');
+    Route::post('/listings/{propertyListing}/withdraw', [ListingController::class, 'withdraw'])
+        ->whereNumber('propertyListing')->middleware('throttle:30,1')->name('listings.withdraw');
 });
 
 // Workspace-Admin — manage the members of the active workspace. `role:Admin`
