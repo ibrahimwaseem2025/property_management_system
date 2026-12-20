@@ -180,6 +180,12 @@ return new class extends Migration
                 'managed_by_user_id', 'nationality_country_id',
                 'phone_verified_at', 'verified_by_user_id', 'verified_at', 'deleted_at',
             ]);
+            // The finalize_profiles down() (which runs first in a full
+            // rollback) already restored client_profiles_user_id_foreign —
+            // drop it before re-adding the kit CASCADE shape (H1.5: this
+            // replay collision is invisible on SQLite's copy-swap and
+            // fatal on PostgreSQL's in-place ALTERs).
+            RebuildSchema::dropPgConstraint('client_profiles', 'client_profiles_user_id_foreign');
             $table->unique('user_id', 'client_profiles_user_id_unique');
             $table->foreign('user_id')->references('id')->on('users')->cascadeOnDelete();
         });

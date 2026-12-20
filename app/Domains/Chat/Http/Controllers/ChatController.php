@@ -444,10 +444,22 @@ class ChatController extends Controller
 
         // Reading the conversation also clears its chat notifications from the
         // bell, so the unread badge can't linger after the messages are read.
-        $request->user()->unreadNotifications()
-            ->where('type', NewChatMessageNotification::class)
-            ->where('data->conversation_id', $conversation->id)
-            ->update(['read_at' => now()]);
+        // The notifications.data column is TEXT (the kit table) — SQLite
+        // answers Laravel's json-path syntax via json_extract, but
+        // PostgreSQL refuses `text ->> unknown` (H1.5): on pgsql the JSON
+        // key is read through an explicit cast with a string binding.
+        $chatNotifications = $request->user()->unreadNotifications()
+            ->where('type', NewChatMessageNotification::class);
+
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            // data is TEXT on pgsql — the ->> operator only exists on
+            // json/jsonb, so cast first.
+            $chatNotifications->whereRaw("data::jsonb->>'conversation_id' = ?", [(string) $conversation->id]);
+        } else {
+            $chatNotifications->where('data->conversation_id', $conversation->id);
+        }
+
+        $chatNotifications->update(['read_at' => now()]);
 
         return response()->json(['ok' => true]);
     }

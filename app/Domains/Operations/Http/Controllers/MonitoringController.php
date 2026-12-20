@@ -24,6 +24,11 @@ class MonitoringController extends Controller
             // connection) instead of a bare string rule.
             'user_id' => [
                 'nullable',
+                // bail: a non-integer value must stop the rule chain
+                // BEFORE the exists closure queries — PostgreSQL refuses
+                // the bigint comparison (SQLSTATE 22P02) where SQLite
+                // coerced it, turning a validation error into a 500.
+                'bail',
                 'integer',
                 function (string $attribute, mixed $value, Closure $fail): void {
                     if ($value !== null && ! User::whereKey($value)->exists()) {

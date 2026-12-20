@@ -215,6 +215,10 @@ return new class extends Migration
             ]);
             // Original Phase 2 constraints: one profile per user (global) and
             // the CASCADE user FK.
+            // Same replay-collision guard as the client side: drop the
+            // RESTRICT FK that finalize_profiles' down() restored before
+            // re-adding the kit CASCADE shape.
+            RebuildSchema::dropPgConstraint('owner_profiles', 'owner_profiles_user_id_foreign');
             $table->unique('user_id', 'owner_profiles_user_id_unique');
             $table->foreign('user_id')->references('id')->on('users')->cascadeOnDelete();
         });
