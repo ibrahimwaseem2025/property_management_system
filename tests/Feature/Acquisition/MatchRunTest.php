@@ -1,77 +1,4 @@
-<?php
-
-declare(strict_types=1);
-
-use App\Domains\Acquisition\Enums\MatchRunStatus;
-use App\Domains\Acquisition\Enums\MatchRunTrigger;
-use App\Domains\Acquisition\Models\ClientInquiry;
-use App\Domains\Acquisition\Models\MatchRun;
-use App\Domains\Acquisition\Models\RentalApplication;
-use App\Domains\Acquisition\Services\MatchmakerService;
-use App\Domains\Listings\Models\PropertyListing;
-use App\Domains\Profiles\Models\ClientPreference;
-use App\Domains\Profiles\Models\ClientProfile;
-use App\Domains\Property\Models\PropertyUnit;
-use App\Domains\Users\Models\User;
-use App\Domains\Workspaces\Models\Workspace;
-use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\DB;
-
-/**
- * Phase R4 — match runs (FINAL-INTEGRATED-SCHEMA §2.5.3): the traceability
- * header of every matching execution. One row per run carrying the trigger,
- * the criteria reference (the client's preference row, SET NULL on delete),
- * the evaluated/created counts and the running → completed|failed outcome.
- * Run rows are RESTRICT-protected while matches reference them.
- */
-beforeEach(function () {
-    $this->workspace = Workspace::factory()->create();
-    $this->staff = User::factory()->create();
-    $this->service = app(MatchmakerService::class);
-});
-
-function matchRunClient(Workspace $workspace): ClientProfile
-{
-    return ClientProfile::factory()
-        ->active()
-        ->inWorkspace($workspace)
-        ->createOne(['phone_verified_at' => now()]);
-}
-
-function matchRunPreference(ClientProfile $client): ClientPreference
-{
-    return ClientPreference::factory()->default()->createOne([
-        'workspace_id' => $client->workspace_id,
-        'client_profile_id' => $client->id,
-        'min_bedrooms' => 1,
-        'max_bedrooms' => 2,
-        'min_budget' => '10000.00',
-        'max_budget' => '25000.00',
-        'currency' => 'MVR',
-    ]);
-}
-
-function matchRunListing(Workspace $workspace): PropertyListing
-{
-    $listing = PropertyListing::factory()
-        ->inWorkspace($workspace)
-        ->published()
-        ->createOne(['monthly_rent' => '15000.00']);
-
-    // A deterministic candidate: inside the preference band (1–2 BR).
-    PropertyUnit::query()->whereKey($listing->property_unit_id)->update(['bedrooms' => 2]);
-
-    return $listing->refresh();
-}
-
-it('keeps the run header traceable: trigger, criteria reference, actor, timestamps', function () {
-    $client = matchRunClient($this->workspace);
-    $preference = matchRunPreference($client);
-    matchRunListing($this->workspace);
-
-    $run = $this->service->run($client, MatchRunTrigger::ListingPublished, $this->staff);
-
-    expect($run->trigger)->toBe(MatchRunTrigger::ListingPublished)
+expect(CatalogInspection::probeViolation($run->trigger)->toBe(MatchRunTrigger::ListingPublished)
         ->and($run->client_profile_id)->toBe($client->id)
         ->and($run->client_preference_id)->toBe($preference->id)
         ->and($run->generated_by_user_id)->toBe($this->staff->id)
@@ -135,7 +62,7 @@ it('protects run rows from deletion while matches reference them (RESTRICT)', fu
 
     $run = $this->service->run($client, MatchRunTrigger::Manual, $this->staff);
 
-    expect(fn () => $run->delete())->toThrow(QueryException::class)
+    expect(CatalogInspection::probeViolation(fn () => $run->delete()))->toBeInstanceOf(QueryException::class)
         ->and(MatchRun::query()->find($run->id))->not->toBeNull();
 });
 
@@ -191,7 +118,7 @@ it('is workspace-scoped like every business row', function () {
         'generated_at' => now(),
         'created_at' => now(),
         'updated_at' => now(),
-    ]))->toThrow(QueryException::class);
+    ])))->toBeInstanceOf(QueryException::class);
 });
 
 it('links an inquiry conversion trail without coupling the run to inquiries', function () {

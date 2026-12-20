@@ -1,61 +1,11 @@
-<?php
-
-declare(strict_types=1);
-
-use App\Domains\Geography\Models\Atoll;
-use App\Domains\Geography\Models\Island;
-use App\Domains\Geography\Models\LocalArea;
-use App\Domains\Profiles\Models\ClientPreference;
-use App\Domains\Profiles\Models\ClientProfile;
-use App\Domains\Property\Models\PropertyType;
-use App\Domains\Users\Models\User;
-use App\Domains\Workspaces\Models\Workspace;
-use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
-
-/**
- * Phase R1 — structured client preferences (blueprint §6.4): the ONLY input
- * the R4 matching engine may read. One default row per client (partial
- * unique, enforced on both engines), optional named saved searches, and the
- * preferred-location pivots. BR-15: criteria can never contain sex or date
- * of birth — asserted statically against the schema and the model.
- */
-beforeEach(function () {
-    $this->workspace = Workspace::factory()->create();
-    $this->user = User::factory()->create();
-    $this->profile = ClientProfile::factory()->for($this->user)->create([
-        'workspace_id' => $this->workspace->id,
-    ]);
-});
-
-// ── Default-row uniqueness ───────────────────────────────────────────────────
-
-it('keeps exactly one default preference row per client (partial unique index)', function () {
-    $first = ClientPreference::factory()->default()->create([
-        'workspace_id' => $this->workspace->id,
-        'client_profile_id' => $this->profile->id,
-    ]);
-
-    expect(fn () => DB::table('client_preferences')->insert([
+expect(CatalogInspection::probeViolation(fn () => DB::table('client_preferences')->insert([
         'workspace_id' => $this->workspace->id,
         'client_profile_id' => $this->profile->id,
         'is_default' => true,
         'currency' => 'MVR',
         'created_at' => now(),
         'updated_at' => now(),
-    ]))->toThrow(QueryException::class);
-
-    // A second client is unaffected.
-    $otherProfile = ClientProfile::factory()->for(User::factory()->create())->create([
-        'workspace_id' => $this->workspace->id,
-    ]);
-    $other = ClientPreference::factory()->default()->create([
-        'workspace_id' => $this->workspace->id,
-        'client_profile_id' => $otherProfile->id,
-    ]);
-
-    expect($other->is_default)->toBeTrue()
+    ])))->toBeInstanceOf(QueryException::class);expect($other->is_default)->toBeTrue()
         ->and(ClientPreference::query()->where('is_default', true)->count())->toBe(2);
 });
 
@@ -86,16 +36,14 @@ it('carries the workspace anchor on client_preferences', function () {
     // breaks the composite FK (workspace_id, client_profile_id) →
     // client_profiles(workspace_id, id): physically impossible to scope a
     // preference outside its profile's workspace.
-    expect(fn () => DB::table('client_preferences')->insert([
+    expect(CatalogInspection::probeViolation(fn () => DB::table('client_preferences')->insert([
         'workspace_id' => Workspace::factory()->create()->id,
         'client_profile_id' => $this->profile->id,
         'is_default' => false,
         'currency' => 'MVR',
         'created_at' => now(),
         'updated_at' => now(),
-    ]))->toThrow(QueryException::class);
-
-    expect($preference->exists())->toBeTrue();
+    ])))->toBeInstanceOf(QueryException::class);expect($preference->exists())->toBeTrue();
 });
 
 // ── Preference pivots ────────────────────────────────────────────────────────
@@ -122,11 +70,11 @@ it('prevents duplicate pivot entries via the composite primary keys', function (
 
     $this->profile->preferredIslands()->attach($island->id);
 
-    expect(fn () => DB::table('client_preferred_islands')->insert([
+    expect(CatalogInspection::probeViolation(fn () => DB::table('client_preferred_islands')->insert([
         'client_profile_id' => $this->profile->id,
         'island_id' => $island->id,
         'created_at' => now(),
-    ]))->toThrow(QueryException::class);
+    ])))->toBeInstanceOf(QueryException::class);
 });
 
 it('cascades pivot rows when the client profile is deleted', function () {

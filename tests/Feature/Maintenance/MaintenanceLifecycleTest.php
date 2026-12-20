@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Tests\Feature\Integrity\CatalogInspection;
 
 beforeEach(function () {
     Notification::fake();
@@ -190,7 +191,7 @@ it('keeps the updates timeline append-only with created_at only', function () {
     $this->lifecycle->assign($request, $this->ctx['staff'], $this->ctx['staff']);
     $this->lifecycle->progress($request, $this->ctx['staff'], 'Valve ordered.');
 
-    $columns = collect(DB::select('PRAGMA table_info(maintenance_updates)'))->pluck('name');
+    $columns = CatalogInspection::columnNames('maintenance_updates');
     expect($columns)->toContain('body', 'visibility', 'author_user_id')
         ->not->toContain('updated_at');
 
@@ -203,13 +204,8 @@ it('is workspace-scoped with the composite child-FK anchor', function () {
     $request = $this->lifecycle->submit($this->ctx['property'], $this->ctx['client']->user, maintenanceRequestAttrs());
 
     // The (workspace_id, id) anchor exists at the DB level.
-    $indexes = collect(DB::select('PRAGMA index_list(maintenance_requests)'))
-        ->filter(fn ($row) => (bool) $row->unique);
-    $anchored = $indexes->contains(function ($row) {
-        $cols = collect(DB::select("PRAGMA index_info({$row->name})"))->pluck('name');
-
-        return $cols->all() === ['workspace_id', 'id'];
-    });
+    $anchored = CatalogInspection::uniqueIndexColumnSets('maintenance_requests')
+        ->contains(fn (array $cols) => $cols === ['workspace_id', 'id']);
     expect($anchored)->toBeTrue();
 
     // A second workspace's request coexists (no cross-workspace leakage

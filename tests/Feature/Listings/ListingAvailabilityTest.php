@@ -17,6 +17,7 @@ use App\Domains\Property\Models\PropertyUnit;
 use App\Domains\Users\Models\User;
 use App\Domains\Workspaces\Models\Workspace;
 use Illuminate\Support\Facades\DB;
+use Tests\Feature\Integrity\CatalogInspection;
 
 /**
  * Phase R3 — the THREE-STATE RULE (FINAL-INTEGRATED-SCHEMA §7.2) and the
@@ -91,15 +92,14 @@ it('drafts every listing as available and keeps the approved availability vocabu
 
 it('keeps the three axes separate: no availability on the unit, no occupancy anywhere', function () {
     foreach (['property_units', 'property_listings'] as $table) {
-        $columns = collect(DB::select("PRAGMA table_info('{$table}')"))->pluck('name');
+        $columns = CatalogInspection::columnNames($table);
         expect($columns)->not->toContain('occupancy_status')->not->toContain('is_occupied');
     }
 
-    $columns = collect(DB::select("PRAGMA table_info('property_units')"))->pluck('name');
-    expect($columns)->not->toContain('availability_status');
+    expect(CatalogInspection::columnNames('property_units'))->not->toContain('availability_status');
 
     // The listing carries availability — that is its whole purpose.
-    expect(collect(DB::select("PRAGMA table_info('property_listings')"))->pluck('name'))->toContain('availability_status');
+    expect(CatalogInspection::columnNames('property_listings'))->toContain('availability_status');
 });
 
 // ── Searchable = published + available (plus the offer window) ──────────────

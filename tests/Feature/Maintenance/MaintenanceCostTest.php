@@ -4,6 +4,7 @@ use App\Domains\Maintenance\Exceptions\MaintenanceCostApprovalDenied;
 use App\Domains\Maintenance\Models\MaintenanceCost;
 use App\Domains\Maintenance\Services\MaintenanceLifecycle;
 use Illuminate\Support\Facades\DB;
+use Tests\Feature\Integrity\CatalogInspection;
 
 /**
  * Maintenance costs — recorded by staff against a request, approved by a
@@ -102,13 +103,8 @@ it('is workspace-scoped with the composite child-FK anchor', function () {
         'description' => 'Plumber labour',
     ]);
 
-    $indexes = collect(DB::select('PRAGMA index_list(maintenance_costs)'))
-        ->filter(fn ($row) => (bool) $row->unique);
-    $anchored = $indexes->contains(function ($row) {
-        $cols = collect(DB::select("PRAGMA index_info({$row->name})"))->pluck('name');
-
-        return $cols->all() === ['workspace_id', 'id'];
-    });
+    $anchored = CatalogInspection::uniqueIndexColumnSets('maintenance_costs')
+        ->contains(fn (array $cols) => $cols === ['workspace_id', 'id']);
     expect($anchored)->toBeTrue()
         ->and(MaintenanceCost::query()->whereKey($cost->id)->exists())->toBeTrue();
 });

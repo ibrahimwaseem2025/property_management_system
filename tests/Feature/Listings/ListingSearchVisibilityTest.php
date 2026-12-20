@@ -15,6 +15,7 @@ use App\Domains\Workspaces\Models\Workspace;
 use App\Domains\Workspaces\Support\WorkspaceContext;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Tests\Feature\Integrity\CatalogInspection;
 
 /**
  * Phase R3 — search visibility and the isolation suite (kit pattern):
@@ -182,10 +183,8 @@ it('prevents raw-insert cross-workspace references on every composite FK', funct
 
 it('carries the (workspace_id, id) anchor unique on both tables', function () {
     foreach (['property_listings', 'listing_status_history'] as $table) {
-        $uniques = collect(DB::select("PRAGMA index_list('{$table}')"))
-            ->filter(fn ($idx) => $idx->unique == 1)
-            ->flatMap(fn ($idx) => DB::select("PRAGMA index_info('{$idx->name}')"))
-            ->pluck('name')
+        $uniques = CatalogInspection::uniqueIndexColumnSets($table)
+            ->flatten()
             ->values();
 
         expect($uniques)->toContain('workspace_id')->toContain('id');
@@ -210,12 +209,8 @@ it('allows the same listing_reference in two different workspaces', function () 
 });
 
 it('indexes the search-facing status pair for the published+available scan', function () {
-    $indexes = collect(DB::select("PRAGMA index_list('property_listings')"))
-        ->flatMap(fn ($idx) => collect(DB::select("PRAGMA index_info('{$idx->name}')"))
-            ->map(fn ($col) => ['index' => $idx->name, 'column' => $col->name]))
-        ->groupBy('index')
-        ->filter(fn ($cols) => $cols->pluck('column')->contains('publication_status')
-            && $cols->pluck('column')->contains('availability_status'));
+    $indexes = CatalogInspection::allIndexColumnSets('property_listings');
 
-    expect($indexes)->not->toBeEmpty();
+    expect($indexes->contains(fn (array $cols) => in_array('publication_status', $cols, true)
+        && in_array('availability_status', $cols, true)))->toBeTrue();
 });

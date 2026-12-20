@@ -16,6 +16,7 @@ use App\Domains\Workspaces\Models\Workspace;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Tests\Feature\Integrity\CatalogInspection;
 
 /**
  * Phase R6 — BR-54: at most ONE LIVE lease per unit (status in
@@ -65,12 +66,12 @@ it('proves the BR-54 partial unique index on raw inserts (dual-engine statement)
     liveLeaseRow($this->workspace, $this->listing, 'LSE-ML-00001', 'active');
 
     // A second LIVE lease on the same unit is physically refused.
-    expect(fn () => liveLeaseRow($this->workspace, $this->listing, 'LSE-ML-00002', 'awaiting_signatures'))
-        ->toThrow(QueryException::class);
+    expect(CatalogInspection::probeViolation(fn () => liveLeaseRow($this->workspace, $this->listing, 'LSE-ML-00002', 'awaiting_signatures')))
+        ->toBeInstanceOf(QueryException::class);
 
     // The index provably targets the live statuses only.
-    $indexSql = collect(DB::select("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'leases_one_live_per_unit'"))
-        ->first()->sql ?? '';
+    $indexSql = CatalogInspection::indexDefinitions('leases')
+        ->get('leases_one_live_per_unit') ?? '';
     expect($indexSql)->toContain('awaiting_signatures')
         ->and($indexSql)->toContain('partially_signed')
         ->and($indexSql)->toContain('active');

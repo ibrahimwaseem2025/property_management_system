@@ -6,14 +6,15 @@ use App\Domains\Finance\Models\Payment;
 use App\Domains\Leases\Models\Lease;
 use App\Domains\Workspaces\Models\Workspace;
 use Illuminate\Support\Facades\DB;
+use Tests\Feature\Integrity\CatalogInspection;
 
 /**
- * Phase R9 — the PARTIAL-UNIQUE sweep, re-run over the live SQLite schema
- * (the dual-engine pattern: every partial unique is written with
+ * Phase R9 — the PARTIAL-UNIQUE sweep, re-run over the LIVE schema on both
+ * engines (the dual-engine pattern: every partial unique is written with
  * IDENTICAL statement text on SQLite and PostgreSQL — the R6 BR-54
- * doctrine — so proving the SQLite index real + refusing duplicates proves
- * the pattern; the PostgreSQL statements are the same text under
- * `DB::statement`, reviewed in the migrations).
+ * doctrine). H1.2: the WHERE-clause presence check reads
+ * `sqlite_master`/`pg_indexes` via `CatalogInspection`, and the engine-level
+ * duplicate rejections below run unchanged on each engine (H1.5).
  */
 beforeEach(function () {
     $this->seed(DatabaseSeeder::class);
@@ -23,8 +24,8 @@ beforeEach(function () {
 
 /**
  * [index name, table] pairs — every partial unique the schema ships.
- * The WHERE-clause presence in sqlite_master proves the index is PARTIAL
- * (a plain unique would collide with the void/recreate walks).
+ * The WHERE-clause presence in the live definition proves the index is
+ * PARTIAL (a plain unique would collide with the void/recreate walks).
  */
 function partialUniques(): array
 {
@@ -44,7 +45,7 @@ it('has every partial unique present WITH its WHERE clause in the live schema', 
     $missing = [];
 
     foreach (partialUniques() as [$name, $table]) {
-        $sql = DB::table('sqlite_master')->where('type', 'index')->where('name', $name)->value('sql');
+        $sql = CatalogInspection::indexDefinitions($table)->get($name);
 
         if ($sql === null) {
             $missing[] = $name.' (missing)';

@@ -24,6 +24,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Tests\Feature\Integrity\CatalogInspection;
 
 /**
  * Phase R4 — rental applications (FINAL-INTEGRATED-SCHEMA §2.5.5–2.5.6,
@@ -191,7 +192,7 @@ it('enforces the BR-33 partial unique index on raw inserts', function () {
     // A second OPEN row for the same (client, unit) is physically refused —
     // the partial unique index runs the SAME statement text on SQLite and
     // PostgreSQL (dual-engine pattern).
-    expect(fn () => DB::table('rental_applications')->insert([
+    expect(CatalogInspection::probeViolation(fn () => DB::table('rental_applications')->insert([
         'workspace_id' => $this->workspace->id,
         'application_reference' => 'APP-XX-00001',
         'listing_id' => $this->listing->id,
@@ -206,7 +207,7 @@ it('enforces the BR-33 partial unique index on raw inserts', function () {
         'submitted_at' => now(),
         'created_at' => now(),
         'updated_at' => now(),
-    ]))->toThrow(QueryException::class);
+    ])))->toBeInstanceOf(QueryException::class);
 
     // A TERMINAL row for the same pair is legal — the WHERE clause is what
     // scopes the index to the open statuses.
@@ -229,8 +230,8 @@ it('enforces the BR-33 partial unique index on raw inserts', function () {
     expect($closedId)->toBeInt();
 
     // And the index provably targets the OPEN statuses only.
-    $indexSql = collect(DB::select("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'rental_applications_one_open_per_client_unit'"))
-        ->first()->sql ?? '';
+    $indexSql = CatalogInspection::indexDefinitions('rental_applications')
+        ->get('rental_applications_one_open_per_client_unit') ?? '';
     expect($indexSql)->toContain('submitted')
         ->and($indexSql)->toContain('approved');
 });

@@ -3,44 +3,37 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\DB;
+use Tests\Feature\Integrity\CatalogInspection;
 
 /**
  * Phase R9 — the ORPHAN sweep over the SEEDED dataset: for every
  * foreign-key edge the live schema declares, no child row points at a
- * missing parent. Driven by PRAGMA foreign_key_list so a new FK edge is
- * swept automatically; the seeded volume is the full demo dataset, so
- * every table is populated.
+ * missing parent. Driven by engine-agnostic FK introspection
+ * (`CatalogInspection` — PRAGMA on SQLite, pg_catalog on PostgreSQL) so a
+ * new FK edge is swept automatically on BOTH engines; the seeded volume is
+ * the full demo dataset, so every table is populated.
  */
 it('finds no orphaned rows across every declared FK edge in the seeded dataset', function () {
     $this->seed(DatabaseSeeder::class);
 
-    $tables = collect(DB::select("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"))
-        ->pluck('name')
-        ->reject(fn ($t) => in_array($t, ['migrations', 'password_reset_tokens', 'sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'job_progress'], true))
+    $tables = CatalogInspection::tableNames()
+        ->reject(fn ($t) => in_array($t, CatalogInspection::sweepSkippedTables(), true))
         ->values();
 
     $orphans = [];
 
     foreach ($tables as $table) {
-        foreach (DB::select("PRAGMA foreign_key_list({$table})") as $fk) {
-            // Group the composite edges: all rows of one FK share the id.
+        foreach (CatalogInspection::foreignKeyEdges((string) $table) as $edge) {
             // Only check SINGLE-column edges here — composite edges are
             // proven by the anchor tests and by the raw-insert matrix; a
             // generic composite orphan check is a cross join per edge.
-            $group = collect(DB::select("PRAGMA foreign_key_list({$table})"))
-                ->filter(fn ($r) => $r->id === $fk->id);
-
-            if ($group->count() !== 1) {
+            if (count($edge['columns']) !== 1) {
                 continue;
             }
 
-            $from = $fk->from;
-            $to = $fk->to ?? 'id';
-            $parent = $fk->table;
-
-            if ($from === null) {
-                continue;
-            }
+            $from = $edge['columns'][0];
+            $to = $edge['parent_columns'][0];
+            $parent = $edge['parent'];
 
             $nulls = DB::table($table)->whereNull($from)->count();
 
@@ -50,7 +43,7 @@ it('finds no orphaned rows across every declared FK edge in the seeded dataset',
 
             $count = DB::selectOne($sql)->c;
 
-            if ($count > 0 || $nulls > 0 && $fk->on_delete === 'NO ACTION') {
+            if ($count > 0 || $nulls > 0 && $edge['on_delete'] === 'NO ACTION') {
                 $orphans[] = "{$table}.{$from} → {$parent}.{$to}: {$count} dangling, {$nulls} null";
             }
         }
@@ -84,7 +77,6 @@ it('keeps every composite child anchored to its parent workspace (the anchor rul
     $drift = [];
 
     foreach ($pairs as [$child, $parent]) {
-        $parentKey = DB::getSchemaBuilder()->hasColumn($parent, 'lease_id') ? null : null;
         // Derive the join key from the child's FK: the child carries the
         // parent's singular id column.
         $singular = match ($parent) {

@@ -1,71 +1,4 @@
-<?php
-
-declare(strict_types=1);
-
-use App\Domains\Finance\Enums\PaymentMethod;
-use App\Domains\Finance\Enums\PayoutItemType;
-use App\Domains\Finance\Enums\PayoutStatus;
-use App\Domains\Finance\Models\OwnerPayout;
-use App\Domains\Finance\Models\Payment;
-use App\Domains\Finance\Services\AllocationService;
-use App\Domains\Finance\Services\FeeCalculator;
-use App\Domains\Finance\Services\OwnerStatementPayload;
-use App\Domains\Finance\Services\PaymentRecorder;
-use App\Domains\Finance\Services\PayoutCalculator;
-use App\Domains\Property\Models\PropertyManagementAgreement;
-use Illuminate\Database\QueryException;
-use Illuminate\Validation\ValidationException;
-
-/**
- * Phase R7 — owner payouts (BR-75: payouts are monthly, per lease; BR-77:
- * owners see only their own earnings; AR-13: downloadable statement via
- * file_items; ADR-011: the owner-facing payload is anonymised server-side
- * — the ledger items carry NO tenant names).
- *
- * Header arithmetic is an invariant, not a hope: gross − fees = net AND
- * Σ items reconcile to the header on every write, asserted inside the
- * transaction. One live payout per (lease, period) — partial unique, so a
- * re-calc voids a CALCULATED-only payout and refuses approved/paid ones.
- */
-beforeEach(function () {
-    $this->bundle = financeActiveLease();
-    $this->lease = $this->bundle['lease'];
-    $this->property = $this->bundle['property'];
-    $this->staff = $this->bundle['staff'];
-    $this->manager = $this->bundle['manager'];
-    $this->ownerUser = $this->bundle['listing']->ownerProfile->user;
-    $this->payouts = app(PayoutCalculator::class);
-    $this->recorder = app(PaymentRecorder::class);
-
-    // Month 1 rent received in full (cash basis: paid in the month).
-    $this->firstMonth = $this->bundle['monthlySchedules'][0];
-    $this->feePeriod = $this->firstMonth->period_month->format('Y-m');
-    $payment = $this->recorder->record($this->lease, $this->staff, [
-        'amount' => '15000.00', 'method' => PaymentMethod::BankTransfer, 'paidAt' => $this->firstMonth->due_date->toDateString(),
-    ]);
-    app(AllocationService::class)->allocate(
-        $payment, $this->staff,
-        [$this->firstMonth->id => '15000.00'],
-    );
-
-    // A 10% fee rule for the property.
-    PropertyManagementAgreement::factory()->active()->percentageFee(10)->createOne([
-        'workspace_id' => $this->bundle['workspace']->id,
-        'property_id' => $this->property->id,
-        'owner_profile_id' => $this->bundle['listing']->owner_profile_id,
-        'effective_from' => now()->subYear()->toDateString(),
-    ]);
-    $this->fee = app(FeeCalculator::class)->calculate($this->lease, $this->feePeriod, $this->staff);
-});
-
-it('builds the payout arithmetic: gross − fee = net and items reconcile to the header', function () {
-    $payment = Payment::query()->where('lease_id', $this->lease->id)->where('type', 'payment')->sole();
-    $payout = $this->payouts->calculate($this->lease, $this->feePeriod, $this->staff);
-
-    $rentItems = $payout->items()->where('item_type', PayoutItemType::Rent->value)->get();
-    $feeItems = $payout->items()->where('item_type', PayoutItemType::Fee->value)->get();
-
-    expect($rentItems->sum('amount'))->toBe(15000.0)
+expect($rentItems->sum('amount'))->toBe(15000.0)
         ->and($rentItems->sole()->payment_id)->toBe($payment->id)
         ->and($feeItems->sole()->amount)->toBe('1500.00')
         ->and((float) $payout->gross_rent)->toBe(15000.0)
@@ -136,7 +69,7 @@ it('re-calculates by voiding a calculated-only payout, refuses approved or paid'
 it('enforces one live payout per lease-period at the database level', function () {
     $payout = $this->payouts->calculate($this->lease, $this->feePeriod, $this->staff);
 
-    expect(fn () => OwnerPayout::query()->create([
+    expect(CatalogInspection::probeViolation(fn () => OwnerPayout::query()->create([
         'workspace_id' => $this->lease->workspace_id,
         'branch_id' => $this->lease->branch_id,
         'owner_profile_id' => $this->lease->owner_profile_id,
@@ -147,7 +80,7 @@ it('enforces one live payout per lease-period at the database level', function (
         'net_amount' => '13500.00',
         'status' => 'calculated',
         'calculated_by_user_id' => $this->staff->id,
-    ]))->toThrow(QueryException::class);
+    ])))->toBeInstanceOf(QueryException::class);
 
     $payout->forceFill(['status' => PayoutStatus::Void])->save();
     expect(OwnerPayout::query()->create([

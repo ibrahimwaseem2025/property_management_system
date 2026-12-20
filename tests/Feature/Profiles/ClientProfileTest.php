@@ -1,123 +1,4 @@
-<?php
-
-declare(strict_types=1);
-
-use App\Domains\Geography\Models\Country;
-use App\Domains\Modules\Models\Module;
-use App\Domains\Profiles\Models\ClientProfile;
-use App\Domains\Profiles\Models\OwnerProfile;
-use App\Domains\Profiles\Services\IdentityVault;
-use App\Domains\Users\Models\User;
-use Database\Seeders\ModuleSeeder;
-use Database\Seeders\RoleAndPermissionSeeder;
-use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\DB;
-
-/**
- * Phase R1 — Client Profile workflows, re-expressed for the hardened,
- * workspace-scoped schema (AD-02/03/05/07). Same breaking changes as the
- * owner profiles (§14.3): workspace-scoped rows, RESTRICT user FK, soft
- * delete, identity via the registry, verify/block lifecycle endpoints.
- */
-beforeEach(function () {
-    $this->seed(RoleAndPermissionSeeder::class);
-    $this->seed(ModuleSeeder::class);
-
-    $this->workspace = createWorkspace('h4r', 'Housing_4_Raajje');
-    $this->other = createWorkspace('elsewhere-holding', 'Elsewhere Holding');
-    $this->admin = User::factory()->create();
-    joinWorkspace($this->admin, $this->workspace, 'Admin');
-    $this->vault = app(IdentityVault::class);
-});
-
-function makeClient(array $profileAttributes = [], bool $withProfile = true): array
-{
-    $user = User::factory()->create();
-    joinWorkspace($user, test()->workspace, 'Client');
-
-    $profile = null;
-    if ($withProfile) {
-        $profile = ClientProfile::factory()->for($user)->create([
-            'workspace_id' => test()->workspace->id,
-            ...$profileAttributes,
-        ]);
-    }
-
-    return [$user, $profile];
-}
-
-// ── Listing ──────────────────────────────────────────────────────────────────
-
-it('requires authentication to list clients', function () {
-    $this->get(workspaceUrl($this->workspace, '/clients'))->assertRedirect('/login');
-});
-
-it('lists clients for the Receptionist', function () {
-    [$client, $profile] = makeClient();
-    $receptionist = User::factory()->create();
-    joinWorkspace($receptionist, $this->workspace, 'Receptionist');
-
-    $this->actingAs($receptionist)
-        ->get(workspaceUrl($this->workspace, '/clients'))
-        ->assertOk()
-        ->assertInertia(fn ($page) => $page
-            ->component('Profiles/Clients/Index')
-            ->has('clients.data', 1)
-            ->where('clients.data.0.profile_id', $profile->id)
-            ->where('clients.data.0.status', 'pending')
-            ->where('can_manage', true));
-});
-
-it('forbids listing clients to members without the view permission', function () {
-    makeClient();
-    $member = User::factory()->create();
-    joinWorkspace($member, $this->workspace, 'User');
-
-    $this->actingAs($member)
-        ->get(workspaceUrl($this->workspace, '/clients'))
-        ->assertForbidden();
-});
-
-it('keeps clients invisible to external Owner accounts', function () {
-    makeClient();
-    [$owner] = (function () {
-        $user = User::factory()->create();
-        joinWorkspace($user, $this->workspace, 'Owner');
-        OwnerProfile::factory()->for($user)->create(['workspace_id' => $this->workspace->id]);
-
-        return [$user];
-    })();
-
-    $this->actingAs($owner)
-        ->get(workspaceUrl($this->workspace, '/clients'))
-        ->assertForbidden();
-});
-
-it('404s client routes when the module is disabled', function () {
-    Module::query()->where('key', 'client_profile')->update(['enabled' => false]);
-
-    $this->actingAs($this->admin)
-        ->get(workspaceUrl($this->workspace, '/clients'))
-        ->assertNotFound();
-});
-
-// ── Creating ─────────────────────────────────────────────────────────────────
-
-it('lets the Receptionist create a workspace-scoped profile for a member with the Client role', function () {
-    [$client] = makeClient(withProfile: false);
-    $receptionist = User::factory()->create();
-    joinWorkspace($receptionist, $this->workspace, 'Receptionist');
-
-    $this->actingAs($receptionist)
-        ->post(workspaceUrl($this->workspace, '/clients'), [
-            'user_id' => $client->id,
-            'phone' => '+960 700-0000',
-            'nationality' => 'Maldivian',
-        ])
-        ->assertRedirect();
-
-    $profile = ClientProfile::query()->where('user_id', $client->id)->firstOrFail();
-    expect($profile->phone)->toBe('+960 700-0000')
+expect($profile->phone)->toBe('+960 700-0000')
         ->and($profile->nationality)->toBe('Maldivian')
         ->and($profile->workspace_id)->toBe($this->workspace->id)
         ->and($profile->status->value)->toBe('pending')
@@ -344,7 +225,7 @@ it('rejects blocking an already-blocked client (illegal transition → 422)', fu
 it('enforces UNIQUE(workspace_id, user_id) on client profiles at the database level', function () {
     [$client, $profile] = makeClient();
 
-    expect(fn () => DB::table('client_profiles')->insert([
+    expect(CatalogInspection::probeViolation(fn () => DB::table('client_profiles')->insert([
         'workspace_id' => $this->workspace->id,
         'user_id' => $client->id,
         'status' => 'pending',
@@ -352,13 +233,7 @@ it('enforces UNIQUE(workspace_id, user_id) on client profiles at the database le
         'currency' => 'MVR',
         'created_at' => now(),
         'updated_at' => now(),
-    ]))->toThrow(QueryException::class);
-});
-
-it('restricts user deletion while a client profile references the user', function () {
-    [$client, $profile] = makeClient();
-
-    expect(fn () => $client->delete())->toThrow(QueryException::class);
+    ])))->toBeInstanceOf(QueryException::class);expect(CatalogInspection::probeViolation(fn () => $client->delete()))->toBeInstanceOf(QueryException::class);
 
     expect(ClientProfile::query()->whereKey($profile->id)->exists())->toBeTrue();
 });

@@ -11,6 +11,7 @@ use App\Domains\Property\Models\Property;
 use App\Domains\Workspaces\Models\Workspace;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Tests\Feature\Integrity\CatalogInspection;
 
 /**
  * Phase R9 — the FK ACTION MATRIX, verified by raw deletes (the physical
@@ -29,18 +30,21 @@ beforeEach(function () {
 });
 
 it('refuses deleting a lease that carries money (RESTRICT: payments, schedules, deposit)', function () {
-    expect(fn () => DB::table('leases')->delete($this->lease->id))
-        ->toThrow(QueryException::class);
+    // The probe isolates the violation in a SAVEPOINT — PostgreSQL aborts
+    // the surrounding transaction on any failed statement (25P02), so the
+    // post-violation existence check below needs the savepoint rescue.
+    $exception = CatalogInspection::probeViolation(fn () => DB::table('leases')->delete($this->lease->id));
 
-    // And the lease is still there.
-    expect(DB::table('leases')->where('id', $this->lease->id)->exists())->toBeTrue();
+    expect($exception)->toBeInstanceOf(QueryException::class)
+        // And the lease is still there.
+        ->and(DB::table('leases')->where('id', $this->lease->id)->exists())->toBeTrue();
 });
 
 it('refuses deleting a property with leases, requests or ownership history (RESTRICT)', function () {
-    expect(fn () => DB::table('properties')->delete($this->property->id))
-        ->toThrow(QueryException::class);
+    $exception = CatalogInspection::probeViolation(fn () => DB::table('properties')->delete($this->property->id));
 
-    expect(DB::table('properties')->where('id', $this->property->id)->exists())->toBeTrue();
+    expect($exception)->toBeInstanceOf(QueryException::class)
+        ->and(DB::table('properties')->where('id', $this->property->id)->exists())->toBeTrue();
 });
 
 it('refuses deleting a payment (the append-only ledger survives raw deletes too)', function () {

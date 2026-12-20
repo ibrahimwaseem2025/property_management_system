@@ -13,6 +13,7 @@ use App\Domains\Workspaces\Support\WorkspaceContext;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Tests\Feature\Integrity\CatalogInspection;
 
 /**
  * Phase R2 — `properties` + `property_units` physical model: unique codes per
@@ -52,8 +53,8 @@ function makeProperty(Workspace $workspace, array $attrs = []): Property
 it('enforces UNIQUE(workspace_id, property_code) and allows the same code in another workspace', function () {
     $property = makeProperty($this->workspace, ['property_code' => 'H4R-ML-00042']);
 
-    expect(fn () => makeProperty($this->workspace, ['property_code' => 'H4R-ML-00042']))
-        ->toThrow(QueryException::class);
+    expect(CatalogInspection::probeViolation(fn () => makeProperty($this->workspace, ['property_code' => 'H4R-ML-00042'])))
+        ->toBeInstanceOf(QueryException::class);
 
     // A different workspace may reuse the code — codes are workspace-scoped.
     $foreign = makeProperty($this->other, ['property_code' => 'H4R-ML-00042']);
@@ -66,7 +67,7 @@ it('carries the (workspace_id, id) anchor: composite child FKs make cross-worksp
 
     // Raw insert of a unit whose branch belongs to ANOTHER workspace must
     // violate the composite FK (workspace_id, branch_id) → branches.
-    expect(fn () => DB::table('properties')->insert([
+    expect(CatalogInspection::probeViolation(fn () => DB::table('properties')->insert([
         'workspace_id' => $this->other->id,
         'property_code' => 'X-1',
         'property_type_id' => $this->type->id,
@@ -77,7 +78,7 @@ it('carries the (workspace_id, id) anchor: composite child FKs make cross-worksp
         'created_by_user_id' => $this->staff->id,
         'created_at' => now(),
         'updated_at' => now(),
-    ]))->toThrow(QueryException::class);
+    ])))->toBeInstanceOf(QueryException::class);
 
     // Sanity: the anchor row itself exists with its own workspace.
     expect($property->workspace_id)->toBe($this->workspace->id);
@@ -85,10 +86,8 @@ it('carries the (workspace_id, id) anchor: composite child FKs make cross-worksp
 
 it('keeps the anchor unique: UNIQUE(workspace_id, id) exists on both tables', function () {
     foreach (['properties', 'property_units'] as $table) {
-        $uniques = collect(DB::select("PRAGMA index_list('{$table}')"))
-            ->filter(fn ($idx) => $idx->unique == 1)
-            ->flatMap(fn ($idx) => DB::select("PRAGMA index_info('{$idx->name}')"))
-            ->pluck('name')
+        $uniques = CatalogInspection::uniqueIndexColumnSets($table)
+            ->flatten()
             ->values();
 
         expect($uniques)->toContain('workspace_id')->toContain('id');
@@ -123,7 +122,7 @@ it('keeps units anchored to a real parent property row (composite FK)', function
     ]);
 
     // Cross-workspace raw insert is impossible (anchor pattern).
-    expect(fn () => DB::table('property_units')->insert([
+    expect(CatalogInspection::probeViolation(fn () => DB::table('property_units')->insert([
         'workspace_id' => $this->other->id,
         'property_id' => $property->id,
         'unit_code' => 'A-1',
@@ -132,7 +131,7 @@ it('keeps units anchored to a real parent property row (composite FK)', function
         'operational_status' => 'active',
         'created_at' => now(),
         'updated_at' => now(),
-    ]))->toThrow(QueryException::class);
+    ])))->toBeInstanceOf(QueryException::class);
 
     expect($unit->fresh()->property->is($property))->toBeTrue();
 });
@@ -157,11 +156,11 @@ it('keeps unit codes unique within the property only', function () {
     ]);
 
     // Same code under the same property: impossible.
-    expect(fn () => PropertyUnit::factory()->create([
+    expect(CatalogInspection::probeViolation(fn () => PropertyUnit::factory()->create([
         'workspace_id' => $property->workspace_id,
         'property_id' => $property->id,
         'unit_code' => 'A-1',
-    ]))->toThrow(QueryException::class);
+    ])))->toBeInstanceOf(QueryException::class);
 
     // Same code under a different property in the same workspace: fine.
     $sibling = PropertyUnit::factory()->create([
