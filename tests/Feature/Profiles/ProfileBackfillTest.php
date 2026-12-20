@@ -272,5 +272,5 @@ it('PropertyTypeSeeder seeds the global reference rows idempotently', function (
     expect(DB::table('property_types')->count())->toBe(4)
         ->and(DB::table('property_types')->pluck('code')->all())
         ->toEqualCanonicalizing(['apartment', 'flat', 'house', 'commercial_unit'])
-        ->and(DB::table('property_types')->where('code', 'apartment')->value('is_active'))->toBe(1);
+        ->and((bool) DB::table('property_types')->where('code', 'apartment')->value('is_active'))->toBeTrue();
 });

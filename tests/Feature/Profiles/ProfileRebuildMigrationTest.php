@@ -29,11 +29,13 @@ beforeEach(function () {
     // shapes: owner_profiles regains id_type/id_number/id_expiry_date and
     // loses the workspace/registry columns; workspaces/profiles data stays.
     // (Originally the 12 R1 migrations alone; the waves after them are
-    // R2 ×8, R3 ×2, R4 ×9, R5 ×6, R6 ×6, R7 ×9, R8 ×6 and R9 ×1 — 47 — so
-    // the wave is now 59.
+    // R2 ×8, R3 ×2, R4 ×9, R5 ×6, R6 ×6, R7 ×9, R8 ×6 and R9 ×1 — 47 — plus
+    // the two 2026_12_19_* W1 pgsql-only migrations, which are recorded
+    // no-ops on SQLite but still occupy the wave ledger — so the wave is
+    // now 61.
     // The semantics are unchanged: everything after Phase 01 rolls back,
     // then replays forward.)
-    Artisan::call('migrate:rollback', ['--step' => 59]);
+    Artisan::call('migrate:rollback', ['--step' => 61]);
 
     foreach ([
         'create_property_types_table', 'create_identity_registry_table',
