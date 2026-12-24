@@ -182,11 +182,11 @@ All roles share the same base auth system; differences are in registration field
 
 ---
 
-## How this ties to your dashboards
+**heres important thing**
 
-- **Client**: register → verify → onboarding → Home (Find a Home, My Applications, etc.).
-- **Owner**: register → verify → add bank details → onboarding → Home (portfolio, earnings).
-- **Staff**: admin creates account → invitation email → first login + MFA → role dashboard.
-- **Profile > Security**: same MFA, sessions, and password change UI for everyone.
-
-This keeps authentication consistent, secure, and aligned with the assignment’s role definitions. [file:1]
+- Provide secure login and registration workflows for Owners and Clients.
+- [ ] Restrict staff account creation to System Administrator provisioning.
+- [ ] Allow Owners to enter personal information, National ID/passport details, bank details for payouts and verified contact numbers.
+- [ ] Allow Clients to enter full name, sex, date of birth, maximum rent preference and contact information.
+- [ ] Enforce MFA for administrative roles.
+- [ ] Allow optional MFA for external users.

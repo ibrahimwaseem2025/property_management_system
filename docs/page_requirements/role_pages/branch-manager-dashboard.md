@@ -63,3 +63,20 @@ pls read pag_rules.md before starting
 - [x] Monitor and enforce resolution timelines for their region's requests.
 - [x] Escalate high-cost or unresolved maintenance to the System Administrator.
 
+
+
+**main todo**
+
+Branch management and staff oversight
+- [ ] View staff assigned to the manager's branch.
+- [ ] Monitor branch-specific staff performance.
+- [ ] View branch properties, clients and operational activities within the assigned branch.
+Reports
+- [ ] Generate branch-level financial reports.
+- [ ] Generate branch-level occupancy reports.
+- [ ] View regional operational performance.
+Disputes
+- [ ] View disputes escalated to the Branch Manager.
+- [ ] Review dispute details and associated records.
+- [ ] Resolve escalated disputes.
+e

@@ -123,3 +123,44 @@ Profile
 - Lease signing must support dual digital signatures (owner + client) and show clear signature status. [file:1]
 - Payments must allow rent/deposit/advance tracking and proof-of-payment upload for bank transfers. [file:1]
 - Maintenance must hide internal assignment/cost details and show only tenant-relevant status and updates.
+
+
+## Assignment Requirements
+
+### Profile
+- [ ] Maintain full name.
+- [ ] Record sex and date of birth.
+- [ ] Set maximum rent preferences.
+- [ ] Maintain current contact information.
+
+### Property Search
+- [ ] Browse active property listings.
+- [ ] Filter properties by room configuration.
+- [ ] Filter properties by maximum budget.
+- [ ] Filter properties by location.
+- [ ] Support Malé, Hulhumalé, and Villingili as search locations.
+- [ ] Browse properties with fixed lease periods ranging from monthly to multi-year terms.
+
+### Rental Process
+- [ ] Submit rental applications.
+- [ ] Sign digital lease agreements.
+- [ ] Track rental payments.
+- [ ] View lease information and status.
+
+### Maintenance and Communication
+- [ ] Submit maintenance requests.
+- [ ] Communicate securely with property owners under staff mediation.
+- [ ] Discuss viewings, furnishing, and contract clarification through the communication hub.
+
+
+
+
+
+## Assignment Requirements
+
+- [ ] Automatically notify clients and owners about upcoming lease renewals.
+- [ ] Notify clients and owners when rent payments are processed.
+- [ ] Notify clients and owners when new maintenance requests are submitted.
+- [ ] Support SMS or email notifications.
+- [ ] Organise staff, properties, and clients by their assigned operational branches.
+- [ ] Support the three operational branches: Malé, Hulhumalé, and Villingili.

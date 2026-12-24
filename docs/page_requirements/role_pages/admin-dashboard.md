@@ -68,4 +68,14 @@ Administration
 - [x] as a SystemAdministrator I want to **trigger manual database backups and monitor backup status** in a property booking system
 - [x] as a system administrator, i want to **maintain global referencevalues such as branches, islands, property types, rejection reasons, ticket categories, and document types.**
 
----
+
+**The scope need this guy to be**
+
+- [ ] View and manage system-wide configurations and global parameters.
+- [ ] Manage master data.
+- [ ] View system-wide audit logs.
+- [ ] Manage database backups.
+- [ ] Create and provision internal staff accounts.
+- [ ] Access unrestricted system-wide information and administrative functions.
+
+

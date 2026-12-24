@@ -88,3 +88,14 @@
 - [x] as a Receptionist I want to **see Profile as a footer item in the sidebar** in a property booking system
 - [x] as a Receptionist I want to **see content in a centred container with #F5F5F5 background** in a property booking system
 
+
+
+main scope: 
+
+## Assignment Requirements
+
+- [ ] Receive and manage initial client and owner inquiries.
+- [ ] Schedule appointments and property viewings.
+- [ ] Update basic client contact information.
+- [ ] Update basic property owner contact information.
+- [ ] Route support requests and tickets to the appropriate specialised staff.

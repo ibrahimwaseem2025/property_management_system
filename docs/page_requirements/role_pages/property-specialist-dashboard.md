@@ -168,3 +168,21 @@ No owner payout data or bank details.
 - [ ]
 
 ---
+
+## Assignment Requirements (main scope)
+
+- [ ] View incoming Apartment Registration Forms.
+- [ ] Review and verify property registration details before listings become active.
+- [ ] View and process incoming Client Registration Forms and rental applications.
+- [ ] Manage property viewings.
+- [ ] Record the client, property, and viewing date for each viewing.
+- [ ] Record qualitative client feedback after viewings.
+- [ ] Process property-to-client matches.
+- [ ] Use client maximum rent and preferred location when matching properties.
+- [ ] Prepare and execute lease agreements.
+- [ ] Record monthly rent and advance payment/security deposit.
+- [ ] Record the payment method.
+- [ ] Obtain digital signatures from both the client and property owner.
+- [ ] Record the lease start date and calculate its expiry based on the agreed term.
+- [ ] Generate a legally binding digital contract when a match is processed.
+- [ ] Record the executing staff member, execution date, and fixed lease duration.

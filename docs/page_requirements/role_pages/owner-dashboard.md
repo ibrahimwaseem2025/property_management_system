@@ -135,13 +135,41 @@ This reuses your global profile design so Owner feels consistent with Client and
 
 ---
 
-## Design priorities for Owner
 
-- **Investor mindset first**: money, occupancy, and risk — not operational queues.
-- **Clear revenue story**: simple charts, downloadable statements, obvious net vs gross.
-- **Simple property controls**: register, edit, toggle status, no complex internal workflows.
-- **Transparent viewings**: counts, feedback categories, and sentiment, not raw internal notes.
-- **Calm maintenance oversight**: status and cost impact, not staff assignment details.
 
-If you want, I can now align your **Staff** and **Branch Manager** specs to this same story‑based structure so all roles feel like one product.
+## Assignment Requirements
 
+### Profile
+- [ ] Maintain personal information.
+- [ ] Provide National ID or passport details.
+- [ ] Provide bank payout details.
+- [ ] Maintain verified contact numbers.
+
+### Properties
+- [ ] Register apartments through a digital apartment registration form.
+- [ ] Enter property type.
+- [ ] Enter room count.
+- [ ] Enter exact property address, including house/plot name, goalhi, and district/island.
+- [ ] Enter target monthly rent.
+- [ ] Automatically associate the verified owner phone number with the listing.
+- [ ] Automatically assign the nearest operational branch based on the property district.
+- [ ] Set property availability to Available, Rented, or Under Maintenance.
+- [ ] Prevent properties with active rental contracts from being freely marked as Available.
+- [ ] Hide Under Maintenance properties from active client searches.
+
+### Rental Information
+- [ ] View active lease status.
+- [ ] View anonymised active lease information, including start date, duration, and payment status.
+- [ ] View total property viewing count.
+- [ ] View viewing dates and anonymised staff notes.
+- [ ] View aggregated reasons clients rejected properties, such as pricing or location.
+
+### Earnings
+- [ ] View monthly rental income.
+- [ ] View management fees deducted.
+- [ ] View historical rental earnings.
+- [ ] Download earnings statements.
+
+### Communication
+- [ ] Communicate with staff about maintenance and contracts.
+- [ ] Participate in secure, staff-mediated communication with clients regarding viewings, furnishing, and contract clarification.
