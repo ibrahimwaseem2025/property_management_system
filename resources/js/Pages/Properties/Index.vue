@@ -67,6 +67,12 @@ function setBranch(branchId: number | null) {
     );
 }
 
+function onBranchChange(event: Event) {
+    const target = event.target;
+    if (!(target instanceof HTMLSelectElement)) return;
+    setBranch(target.value === '' ? null : Number(target.value));
+}
+
 function onSearch(value: string) {
     search.value = value;
     reload();
@@ -78,6 +84,7 @@ function setStatus(status: string | null) {
         {
             q: search.value || undefined,
             operational_status: status ?? undefined,
+            branch_id: props.filters.branch_id ?? undefined,
         },
         { preserveState: true, preserveScroll: true, replace: true },
     );
@@ -123,7 +130,7 @@ function statusColor(status: string): string {
                             fontFamily: 'inherit',
                             cursor: 'pointer',
                         }"
-                        @change="setBranch(($event.target as HTMLSelectElement).value === '' ? null : Number($event.target.value))"
+                        @change="onBranchChange"
                     >
                         <option value="">{{ t('properties.branch_all') }}</option>
                         <option v-for="branch in props.visible_branches" :key="branch.id" :value="branch.id">
