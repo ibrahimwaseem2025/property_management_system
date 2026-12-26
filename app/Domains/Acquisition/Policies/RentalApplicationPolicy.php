@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Acquisition\Policies;
 
 use App\Domains\Acquisition\Models\RentalApplication;
+use App\Domains\Branches\Services\BranchAccess;
 use App\Domains\Profiles\Models\ClientProfile;
 use App\Domains\Users\Models\User;
 use App\Domains\Workspaces\Models\Workspace;
@@ -18,6 +19,10 @@ use App\Domains\Workspaces\Support\WorkspaceContext;
  * covers the queue read; Receptionist holds neither). The applicant's own
  * read (and later withdrawal from the portal) is identity-based via the
  * workspace-scoped client profile — the R1/R2/R3 self-service pattern.
+ *
+ * UD-01 — the branch gate rides the STAFF permission paths only (the
+ * application snapshots its listing's branch); `viewOwn`/`withdrawOwn`
+ * below stay identity-based and are NEVER routed through BranchAccess.
  */
 class RentalApplicationPolicy
 {
@@ -27,7 +32,9 @@ class RentalApplicationPolicy
      */
     public function view(User $user, RentalApplication $application, ?Workspace $workspace = null): bool
     {
-        return $this->belongsToUserWorkspace($user, $application, $workspace) && $user->can('manage applications');
+        return $this->belongsToUserWorkspace($user, $application, $workspace)
+            && $user->can('manage applications')
+            && app(BranchAccess::class)->canAccess($user, $application->branch_id, (int) $application->workspace_id);
     }
 
     /**
@@ -35,7 +42,9 @@ class RentalApplicationPolicy
      */
     public function manage(User $user, RentalApplication $application, ?Workspace $workspace = null): bool
     {
-        return $this->belongsToUserWorkspace($user, $application, $workspace) && $user->can('manage applications');
+        return $this->belongsToUserWorkspace($user, $application, $workspace)
+            && $user->can('manage applications')
+            && app(BranchAccess::class)->canAccess($user, $application->branch_id, (int) $application->workspace_id);
     }
 
     /**

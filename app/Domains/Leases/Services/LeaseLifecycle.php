@@ -151,6 +151,7 @@ class LeaseLifecycle
      * @param  array<string, mixed>  $terms
      *
      * @throws ValidationException term breaches
+     * @throws InvalidLeaseTransition non-active predecessor lease
      */
     public function draftRenewal(Lease $predecessor, User $executingStaff, array $terms): Lease
     {

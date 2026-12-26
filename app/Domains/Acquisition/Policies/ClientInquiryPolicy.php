@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Acquisition\Policies;
 
 use App\Domains\Acquisition\Models\ClientInquiry;
+use App\Domains\Branches\Services\BranchAccess;
 use App\Domains\Users\Models\User;
 use App\Domains\Workspaces\Models\Workspace;
 use App\Domains\Workspaces\Support\WorkspaceContext;
@@ -15,10 +16,11 @@ use App\Domains\Workspaces\Support\WorkspaceContext;
  * workspace column check (assertBelongs → 404 pattern) is the isolation
  * backstop: a foreign workspace's row is invisible — denied, never leaked.
  *
- * [GATED UD-01] — branch-level authorization (BranchAccess::branchIdsFor +
- * a visibleTo scope) lands here when UD-01 is approved; until then the
- * module is workspace-scoped only, per the roadmap's recorded fallback
- * (R2-D1/R3-D1 lineage).
+ * UD-01 — branch-level authorization rides the STAFF permission paths
+ * only: the row's branch must be inside the actor's BranchAccess
+ * allow-list (deny-by-default for unassigned staff; super admins and the
+ * workspace Admin role are unrestricted). The client/identity paths are
+ * unaffected — inquiries have no owner-facing surface here.
  */
 class ClientInquiryPolicy
 {
@@ -29,7 +31,8 @@ class ClientInquiryPolicy
     public function view(User $user, ClientInquiry $inquiry, ?Workspace $workspace = null): bool
     {
         return $this->belongsToUserWorkspace($user, $inquiry, $workspace)
-            && ($user->can('view inquiries') || $user->can('manage inquiries'));
+            && ($user->can('view inquiries') || $user->can('manage inquiries'))
+            && app(BranchAccess::class)->canAccess($user, $inquiry->branch_id, (int) $inquiry->workspace_id);
     }
 
     /**
@@ -38,7 +41,9 @@ class ClientInquiryPolicy
      */
     public function manage(User $user, ClientInquiry $inquiry, ?Workspace $workspace = null): bool
     {
-        return $this->belongsToUserWorkspace($user, $inquiry, $workspace) && $user->can('manage inquiries');
+        return $this->belongsToUserWorkspace($user, $inquiry, $workspace)
+            && $user->can('manage inquiries')
+            && app(BranchAccess::class)->canAccess($user, $inquiry->branch_id, (int) $inquiry->workspace_id);
     }
 
     /**

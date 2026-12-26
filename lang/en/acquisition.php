@@ -11,6 +11,18 @@ return [
         'reason_required' => 'A reason is required for this inquiry action.',
     ],
 
+    'inquiry' => [
+        'created' => 'The inquiry has been logged.',
+        'identified' => 'The inquiry has been linked to the client profile.',
+        'assigned' => 'The inquiry has been assigned.',
+        'progressed' => 'The inquiry is now in progress.',
+        'closed' => 'The inquiry has been closed.',
+    ],
+
+    'matches' => [
+        'queued' => 'The matchmaker run has been queued for this client.',
+    ],
+
     'application' => [
         'client_missing' => 'The client profile behind this application no longer exists.',
         'client_inactive' => 'The client profile is \':status\'; only an active client can submit an application.',
@@ -22,5 +34,12 @@ return [
         'open_cap_reached' => 'This client already holds the maximum of :cap open applications.',
         'open_application_exists' => 'This client already has an open application for this unit.',
         'reason_required' => 'A reason is required for this application decision.',
+        'review_started' => 'The application review has started.',
+        'information_requested' => 'Additional information has been requested from the applicant.',
+        'review_resumed' => 'The application review has resumed.',
+        'approved' => 'The application has been approved and the offer reserved.',
+        'rejected' => 'The application has been rejected.',
+        'withdrawn' => 'The application has been withdrawn.',
+        'submitted' => 'Your application has been submitted.',
     ],
 ];

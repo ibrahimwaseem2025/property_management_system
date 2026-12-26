@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Domains\Finance\Models;
 
 use App\Domains\Branches\Models\Branch;
+use App\Domains\Branches\Services\BranchAccess;
 use App\Domains\Finance\Enums\PaymentMethod;
 use App\Domains\Finance\Enums\PaymentType;
 use App\Domains\Leases\Models\Lease;
 use App\Domains\Profiles\Models\ClientProfile;
 use App\Domains\Users\Models\User;
 use App\Domains\Workspaces\Models\Concerns\BelongsToWorkspace;
+use App\Domains\Workspaces\Support\WorkspaceContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -188,23 +190,30 @@ class Payment extends Model
 
     /**
      * Branch-scoped visibility for staff surfaces (BR-77): rows on
-     * branches the user is assigned to, inside their workspace. Receivers
-     * of another branch see nothing; workspace isolation rides the global
-     * scope.
+     * branches the user is assigned to, inside their workspace. The
+     * semantics are reconciled with `BranchAccess::branchIdsFor` (UD-01,
+     * see `00` §3): a platform super admin and the workspace `Admin` role
+     * are UNRESTRICTED (no branch clause), and restricted staff get the
+     * deny-by-default allow-list (an empty assignment sees nothing).
+     * Workspace isolation rides the global scope.
      *
      * @param  Builder<Payment>  $query
      * @return Builder<Payment>
      */
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
-        $branchIds = $user->branches()->pluck('branches.id');
+        $workspaceId = app(WorkspaceContext::class)->id();
+        $branchAccess = app(BranchAccess::class);
 
-        if ($user->isSuperAdmin() || $branchIds->isEmpty()) {
-            // No branch assignment → workspace staff default: deny branch
-            // rows entirely rather than leak them (deny-by-default).
-            return $query->whereRaw('1 = 0');
+        $branchIds = $workspaceId !== null
+            ? $branchAccess->branchIdsFor($user, $workspaceId)
+            : ($branchAccess->isUnrestricted($user) ? null : $user->branches()->pluck('branches.id')->all());
+
+        if ($branchIds === null) {
+            return $query;
         }
 
+        // An empty allow-list must match nothing (deny-by-default).
         return $query->whereIn('branch_id', $branchIds);
     }
 }

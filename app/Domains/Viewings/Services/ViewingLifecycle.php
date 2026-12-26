@@ -374,7 +374,9 @@ class ViewingLifecycle
     {
         $attributes = [
             'interested' => $feedback['interested'] ?? ($existing->interested ?? null),
-            'sentiment' => $feedback['sentiment'] ?? $existing->sentiment?->value,
+            // Nullsafe on $existing too: a feedback array without a
+            // `sentiment` key and no existing row must not crash the upsert.
+            'sentiment' => $feedback['sentiment'] ?? $existing?->sentiment?->value,
             'comments' => array_key_exists('comments', $feedback) ? $feedback['comments'] : ($existing->comments ?? null),
             'owner_summary' => array_key_exists('ownerSummary', $feedback) ? $feedback['ownerSummary'] : ($existing->owner_summary ?? null),
         ];

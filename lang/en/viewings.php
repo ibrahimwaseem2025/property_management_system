@@ -13,4 +13,19 @@ return [
         'feedback_required' => 'A viewing cannot be completed without the client-interest outcome (the interested flag at minimum).',
         'reason_required' => 'A reason is required for this viewing action.',
     ],
+
+    // W2 HTTP surface (02-VIEWINGS-HTTP.md) — mutation flash messages.
+    'scheduled' => 'Viewing scheduled.',
+    'confirmed' => 'Viewing confirmed.',
+    'rescheduled' => 'Viewing rescheduled.',
+    'escort_assigned' => 'Escort assigned.',
+    'completed' => 'Viewing completed.',
+    'feedback_recorded' => 'Feedback recorded.',
+    'cancelled' => 'Viewing cancelled.',
+    'no_show_recorded' => 'Viewing marked as a no-show.',
+
+    // FormRequest closure-rule messages.
+    'validation' => [
+        'workspace_staff' => 'The selected staff member is not part of this workspace.',
+    ],
 ];

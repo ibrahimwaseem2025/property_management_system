@@ -82,6 +82,9 @@ it('keeps the receptionist schedule-only (completion/feedback denied — BAC mat
     app(PermissionRegistrar::class)->setPermissionsTeamId($this->workspace->id);
 
     $branch = Branch::query()->where('workspace_id', $this->workspace->id)->first();
+    // [GATED UD-01] the branch gate rides every staff permission path —
+    // the front desk is assigned to the viewing's branch here.
+    $receptionist->branches()->syncWithoutDetaching([$branch->id]);
     $property = Property::factory()->inWorkspace($this->workspace)->createOne(['branch_id' => $branch->id]);
     $unit = PropertyUnit::factory()->forProperty($property)->createOne();
     $listing = PropertyListing::factory()->forUnit($unit)->published()->createOne();
@@ -115,6 +118,8 @@ it('allows staff completion and feedback but not the bare owner', function () {
     $owner = User::query()->where('email', 'owner-a@example.test')->sole();
 
     $branch = Branch::query()->where('workspace_id', $this->workspace->id)->first();
+    // [GATED UD-01] the specialist must be assigned to the viewing's branch.
+    $specialist->branches()->syncWithoutDetaching([$branch->id]);
     $property = Property::factory()->inWorkspace($this->workspace)->createOne(['branch_id' => $branch->id]);
     $unit = PropertyUnit::factory()->forProperty($property)->createOne();
     $listing = PropertyListing::factory()->forUnit($unit)->published()->createOne();

@@ -16,4 +16,19 @@ return [
     'party' => [
         'exactly_one_profile' => 'A lease party must link exactly one profile — either the owner side or the client side, never both or neither.',
     ],
+
+    // W3 HTTP surface mutation confirmations (03-LEASES-HTTP.md §C).
+    'http' => [
+        'drafted' => 'Lease drafted from the application.',
+        'approved' => 'Lease approved.',
+        'revised' => 'Lease terms revised; a new contract version was issued.',
+        'sent_for_signatures' => 'The lease went out for signatures.',
+        'contract_generated' => 'A new contract version was generated.',
+        'activated' => 'The lease is now active.',
+        'terminated' => 'The lease was terminated.',
+        'cancelled' => 'The lease was cancelled.',
+        'renewed' => 'A renewal lease was drafted.',
+        'signed' => 'Signature recorded.',
+        'declined' => 'Signature declined.',
+    ],
 ];

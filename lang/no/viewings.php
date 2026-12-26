@@ -13,4 +13,19 @@ return [
         'feedback_required' => 'En visning kan ikke fullføres uten kundeinteresse-resultatet (minst interessert-flagget).',
         'reason_required' => 'En begrunnelse er påkrevd for denne visningshandlingen.',
     ],
+
+    // W2 HTTP-flaten (02-VIEWINGS-HTTP.md) — flashmeldinger ved endringer.
+    'scheduled' => 'Visning planlagt.',
+    'confirmed' => 'Visning bekreftet.',
+    'rescheduled' => 'Visning flyttet.',
+    'escort_assigned' => 'Vert tildelt.',
+    'completed' => 'Visning fullført.',
+    'feedback_recorded' => 'Tilbakemelding registrert.',
+    'cancelled' => 'Visning avlyst.',
+    'no_show_recorded' => 'Visning markert som ingen oppmøte.',
+
+    // Meldinger for FormRequest-lukningsregler.
+    'validation' => [
+        'workspace_staff' => 'Den valgte medarbeideren er ikke en del av dette arbeidsområdet.',
+    ],
 ];

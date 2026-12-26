@@ -16,4 +16,19 @@ return [
     'party' => [
         'exactly_one_profile' => 'En kontraktspart må kobles til nøyaktig én profil — enten eiersiden eller kundesiden, aldri begge eller ingen.',
     ],
+
+    // W3 HTTP-overflatens bekreftelser (03-LEASES-HTTP.md §C).
+    'http' => [
+        'drafted' => 'Leiekontrakten ble utkastet fra søknaden.',
+        'approved' => 'Leiekontrakten ble godkjent.',
+        'revised' => 'Leievilkårene ble revidert; en ny kontraktsversjon ble utstedt.',
+        'sent_for_signatures' => 'Leiekontrakten ble sendt til signering.',
+        'contract_generated' => 'En ny kontraktsversjon ble generert.',
+        'activated' => 'Leiekontrakten er nå aktiv.',
+        'terminated' => 'Leiekontrakten ble avsluttet.',
+        'cancelled' => 'Leiekontrakten ble kansellert.',
+        'renewed' => 'Et fornyelsesutkast ble opprettet.',
+        'signed' => 'Signaturen ble registrert.',
+        'declined' => 'Signaturen ble avslått.',
+    ],
 ];

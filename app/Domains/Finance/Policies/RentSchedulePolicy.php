@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Finance\Policies;
 
+use App\Domains\Branches\Services\BranchAccess;
 use App\Domains\Finance\Models\RentSchedule;
 use App\Domains\Profiles\Models\ClientProfile;
 use App\Domains\Users\Models\User;
@@ -13,15 +14,19 @@ use App\Domains\Workspaces\Support\WorkspaceContext;
 /**
  * RentSchedulePolicy — deny-by-default staff access (`view finance`) and
  * the client's identity-based self-read: the schedule rows of THEIR lease
- * only, with the derived balances (BR-77). Branch-level authorization
- * lands with UD-01; workspace-scoped until then (R2-R6 lineage).
+ * only, with the derived balances (BR-77).
+ *
+ * A schedule carries no branch of its own — the staff branch gate (UD-01)
+ * resolves through the lease's branch via BranchAccess. The client's
+ * `viewOwn` path is identity-based and NEVER routed through BranchAccess.
  */
 class RentSchedulePolicy
 {
     public function view(User $user, RentSchedule $schedule, ?Workspace $workspace = null): bool
     {
         return $this->belongsToUserWorkspace($user, $schedule->workspace_id, $workspace)
-            && ($user->can('view finance') || $user->can('record payments'));
+            && ($user->can('view finance') || $user->can('record payments'))
+            && app(BranchAccess::class)->canAccess($user, $this->branchIdFor($schedule), $schedule->workspace_id);
     }
 
     /**
@@ -39,6 +44,14 @@ class RentSchedulePolicy
             ->where('user_id', $user->id)
             ->whereKey($schedule->lease->client_profile_id)
             ->exists();
+    }
+
+    /**
+     * The branch a schedule belongs to is its lease's branch.
+     */
+    private function branchIdFor(RentSchedule $schedule): ?int
+    {
+        return $schedule->lease()->value('branch_id');
     }
 
     private function belongsToUserWorkspace(User $user, int $rowWorkspaceId, ?Workspace $workspace = null): bool

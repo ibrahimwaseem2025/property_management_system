@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Finance\Models;
 
 use App\Domains\Branches\Models\Branch;
+use App\Domains\Branches\Services\BranchAccess;
 use App\Domains\Files\Contracts\FileOwner;
 use App\Domains\Files\Models\Concerns\HasFiles;
 use App\Domains\Files\Models\FileItem;
@@ -175,19 +176,29 @@ class OwnerPayout extends Model implements FileOwner
 
     /**
      * Branch-scoped staff visibility (BR-77): payouts of the branches the
-     * user is assigned to, inside their workspace.
+     * user is assigned to, inside their workspace. The semantics are
+     * reconciled with `BranchAccess::branchIdsFor` (UD-01, see `00` §3):
+     * a platform super admin and the workspace `Admin` role are
+     * UNRESTRICTED (no branch clause), and restricted staff get the
+     * deny-by-default allow-list (an empty assignment sees nothing).
      *
      * @param  Builder<OwnerPayout>  $query
      * @return Builder<OwnerPayout>
      */
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
-        $branchIds = $user->branches()->pluck('branches.id');
+        $workspaceId = app(WorkspaceContext::class)->id();
+        $branchAccess = app(BranchAccess::class);
 
-        if ($user->isSuperAdmin() || $branchIds->isEmpty()) {
-            return $query->whereRaw('1 = 0');
+        $branchIds = $workspaceId !== null
+            ? $branchAccess->branchIdsFor($user, $workspaceId)
+            : ($branchAccess->isUnrestricted($user) ? null : $user->branches()->pluck('branches.id')->all());
+
+        if ($branchIds === null) {
+            return $query;
         }
 
+        // An empty allow-list must match nothing (deny-by-default).
         return $query->whereIn('branch_id', $branchIds);
     }
 

@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Domains\Acquisition\Http\Controllers\ApplicationController;
+use App\Domains\Acquisition\Http\Controllers\ClientApplicationController;
+use App\Domains\Acquisition\Http\Controllers\InquiryController;
+use App\Domains\Acquisition\Http\Controllers\MatchController;
 use App\Domains\Branches\Http\Controllers\BranchController;
 use App\Domains\Branches\Http\Controllers\BranchServiceAreaController;
 use App\Domains\Equipment\Http\Controllers\EquipmentController;
@@ -12,8 +16,22 @@ use App\Domains\Files\Http\Controllers\EntityFileController;
 use App\Domains\Files\Http\Controllers\FileItemController;
 use App\Domains\Files\Http\Controllers\FileShareController;
 use App\Domains\Files\Http\Controllers\FileTrashController;
+use App\Domains\Finance\Http\Controllers\ClientFinanceController;
+use App\Domains\Finance\Http\Controllers\ManagementFeeController;
+use App\Domains\Finance\Http\Controllers\OwnerFinanceController;
+use App\Domains\Finance\Http\Controllers\OwnerPayoutController;
+use App\Domains\Finance\Http\Controllers\PaymentAllocationController;
+use App\Domains\Finance\Http\Controllers\PaymentController;
+use App\Domains\Finance\Http\Controllers\RentScheduleController;
+use App\Domains\Finance\Http\Controllers\SecurityDepositController;
+use App\Domains\Leases\Http\Controllers\LeaseController;
+use App\Domains\Leases\Http\Controllers\LeaseDocumentController;
+use App\Domains\Leases\Http\Controllers\LeaseSignatureController;
 use App\Domains\Listings\Http\Controllers\ClientListingController;
 use App\Domains\Listings\Http\Controllers\ListingController;
+use App\Domains\Maintenance\Http\Controllers\ClientMaintenanceController;
+use App\Domains\Maintenance\Http\Controllers\MaintenanceCostController;
+use App\Domains\Maintenance\Http\Controllers\MaintenanceRequestController;
 use App\Domains\Notifications\Http\Controllers\NotificationController;
 use App\Domains\Profiles\Http\Controllers\ClientProfileController;
 use App\Domains\Profiles\Http\Controllers\OwnerProfileController;
@@ -22,6 +40,8 @@ use App\Domains\Property\Http\Controllers\PropertyMediaController;
 use App\Domains\Property\Http\Controllers\PropertyRegistrationController;
 use App\Domains\Property\Http\Controllers\PropertyUnitController;
 use App\Domains\Users\Http\Controllers\AvatarController;
+use App\Domains\Viewings\Http\Controllers\OwnerInsightsController;
+use App\Domains\Viewings\Http\Controllers\ViewingController;
 use App\Domains\Workspaces\Http\Controllers\DashboardController;
 use App\Domains\Workspaces\Http\Controllers\WorkspaceInvitationController;
 use App\Domains\Workspaces\Http\Controllers\WorkspaceMembersController;
@@ -405,4 +425,249 @@ Route::middleware('workspace.admin')->prefix('settings/modules')->name('settings
     Route::get('/', [WorkspaceModuleController::class, 'edit'])->name('edit');
     Route::patch('/{module}', [WorkspaceModuleController::class, 'update'])->whereNumber('module')->name('update');
     Route::delete('/{module}', [WorkspaceModuleController::class, 'reset'])->whereNumber('module')->name('reset');
+});
+
+/*
+|--------------------------------------------------------------------------
+| W1 — Acquisition (module:acquisition)
+| per docs/architecture/http-backend-plan/01-ACQUISITION-HTTP.md §B.
+| The BLOCKED `PATCH /matches/{propertyMatch}/status` route is intentionally
+| absent (no service writer for PropertyMatch follow-up status).
+|--------------------------------------------------------------------------
+*/
+Route::middleware('module:acquisition')->group(function (): void {
+    Route::get('/inquiries', [InquiryController::class, 'index'])->name('inquiries.index');
+    Route::post('/inquiries', [InquiryController::class, 'store'])
+        ->middleware('throttle:30,1')->name('inquiries.store');
+    Route::get('/inquiries/{clientInquiry}', [InquiryController::class, 'show'])
+        ->whereNumber('clientInquiry')->name('inquiries.show');
+    Route::post('/inquiries/{clientInquiry}/identify', [InquiryController::class, 'identify'])
+        ->whereNumber('clientInquiry')->middleware('throttle:30,1')->name('inquiries.identify');
+    Route::post('/inquiries/{clientInquiry}/assign', [InquiryController::class, 'assign'])
+        ->whereNumber('clientInquiry')->middleware('throttle:30,1')->name('inquiries.assign');
+    Route::post('/inquiries/{clientInquiry}/progress', [InquiryController::class, 'progress'])
+        ->whereNumber('clientInquiry')->middleware('throttle:30,1')->name('inquiries.progress');
+    Route::post('/inquiries/{clientInquiry}/close', [InquiryController::class, 'close'])
+        ->whereNumber('clientInquiry')->middleware('throttle:30,1')->name('inquiries.close');
+
+    Route::post('/matches/run', [MatchController::class, 'run'])
+        ->middleware('throttle:10,1')->name('matches.run');
+    Route::get('/matches', [MatchController::class, 'index'])->name('matches.index');
+    Route::get('/matches/{propertyMatch}', [MatchController::class, 'show'])
+        ->whereNumber('propertyMatch')->name('matches.show');
+
+    Route::get('/applications', [ApplicationController::class, 'index'])->name('applications.index');
+    Route::get('/applications/{rentalApplication}', [ApplicationController::class, 'show'])
+        ->whereNumber('rentalApplication')->name('applications.show');
+    Route::post('/applications/{rentalApplication}/review', [ApplicationController::class, 'review'])
+        ->whereNumber('rentalApplication')->middleware('throttle:30,1')->name('applications.review');
+    Route::post('/applications/{rentalApplication}/request-information', [ApplicationController::class, 'requestInformation'])
+        ->whereNumber('rentalApplication')->middleware('throttle:30,1')->name('applications.request-information');
+    Route::post('/applications/{rentalApplication}/resume-review', [ApplicationController::class, 'resumeReview'])
+        ->whereNumber('rentalApplication')->middleware('throttle:30,1')->name('applications.resume-review');
+    Route::post('/applications/{rentalApplication}/approve', [ApplicationController::class, 'approve'])
+        ->whereNumber('rentalApplication')->middleware('throttle:30,1')->name('applications.approve');
+    Route::post('/applications/{rentalApplication}/reject', [ApplicationController::class, 'reject'])
+        ->whereNumber('rentalApplication')->middleware('throttle:30,1')->name('applications.reject');
+    Route::post('/applications/{rentalApplication}/withdraw', [ApplicationController::class, 'withdraw'])
+        ->whereNumber('rentalApplication')->middleware('throttle:30,1')->name('applications.withdraw');
+
+    Route::get('/my/applications', [ClientApplicationController::class, 'index'])->name('applications.client.index');
+    Route::post('/my/applications', [ClientApplicationController::class, 'store'])
+        ->middleware('throttle:30,1')->name('applications.client.store');
+    Route::get('/my/applications/{rentalApplication}', [ClientApplicationController::class, 'show'])
+        ->whereNumber('rentalApplication')->name('applications.client.show');
+    Route::post('/my/applications/{rentalApplication}/withdraw', [ClientApplicationController::class, 'withdraw'])
+        ->whereNumber('rentalApplication')->middleware('throttle:30,1')->name('applications.client.withdraw');
+});
+
+/*
+|--------------------------------------------------------------------------
+| W2 — Viewings (rides `module:acquisition`; no viewings module row).
+| per docs/architecture/http-backend-plan/02-VIEWINGS-HTTP.md §B.
+| The BLOCKED client portal routes (/my/viewings*) are intentionally absent
+| (no identity policy methods exist yet).
+|--------------------------------------------------------------------------
+*/
+Route::middleware('module:acquisition')->group(function (): void {
+    Route::get('/owner/viewing-insights', [OwnerInsightsController::class, 'show'])
+        ->name('viewings.owner-insights');
+
+    Route::get('/viewings', [ViewingController::class, 'index'])->name('viewings.index');
+    Route::post('/viewings', [ViewingController::class, 'store'])
+        ->middleware('throttle:30,1')->name('viewings.store');
+    Route::get('/viewings/{viewing}', [ViewingController::class, 'show'])
+        ->whereNumber('viewing')->name('viewings.show');
+    Route::post('/viewings/{viewing}/confirm', [ViewingController::class, 'confirm'])
+        ->whereNumber('viewing')->middleware('throttle:30,1')->name('viewings.confirm');
+    Route::post('/viewings/{viewing}/reschedule', [ViewingController::class, 'reschedule'])
+        ->whereNumber('viewing')->middleware('throttle:30,1')->name('viewings.reschedule');
+    Route::post('/viewings/{viewing}/assign-escort', [ViewingController::class, 'assignEscort'])
+        ->whereNumber('viewing')->middleware('throttle:30,1')->name('viewings.assign-escort');
+    Route::post('/viewings/{viewing}/complete', [ViewingController::class, 'complete'])
+        ->whereNumber('viewing')->middleware('throttle:30,1')->name('viewings.complete');
+    Route::post('/viewings/{viewing}/feedback', [ViewingController::class, 'recordFeedback'])
+        ->whereNumber('viewing')->middleware('throttle:30,1')->name('viewings.feedback');
+    Route::post('/viewings/{viewing}/cancel', [ViewingController::class, 'cancel'])
+        ->whereNumber('viewing')->middleware('throttle:30,1')->name('viewings.cancel');
+    Route::post('/viewings/{viewing}/no-show', [ViewingController::class, 'noShow'])
+        ->whereNumber('viewing')->middleware('throttle:30,1')->name('viewings.no-show');
+});
+
+/*
+|--------------------------------------------------------------------------
+| W3 — Leases (module:leases)
+| per docs/architecture/http-backend-plan/03-LEASES-HTTP.md §B.
+| Portal renewal/termination request actions are BLOCKED (no service).
+|--------------------------------------------------------------------------
+*/
+Route::middleware('module:leases')->group(function (): void {
+    Route::get('/leases', [LeaseController::class, 'index'])->name('leases.index');
+    Route::post('/leases', [LeaseController::class, 'store'])
+        ->middleware('throttle:30,1')->name('leases.store');
+    Route::get('/leases/{lease}', [LeaseController::class, 'show'])
+        ->whereNumber('lease')->name('leases.show');
+    Route::get('/leases/{lease}/history', [LeaseController::class, 'history'])
+        ->whereNumber('lease')->name('leases.history');
+    Route::post('/leases/{lease}/approve', [LeaseController::class, 'approve'])
+        ->whereNumber('lease')->middleware('throttle:30,1')->name('leases.approve');
+    Route::post('/leases/{lease}/revise', [LeaseController::class, 'revise'])
+        ->whereNumber('lease')->middleware('throttle:30,1')->name('leases.revise');
+    Route::post('/leases/{lease}/send-for-signatures', [LeaseController::class, 'sendForSignatures'])
+        ->whereNumber('lease')->middleware('throttle:30,1')->name('leases.send');
+    Route::post('/leases/{lease}/contract', [LeaseController::class, 'regenerateContract'])
+        ->whereNumber('lease')->middleware('throttle:30,1')->name('leases.contract');
+    Route::post('/leases/{lease}/activate', [LeaseController::class, 'activate'])
+        ->whereNumber('lease')->middleware('throttle:30,1')->name('leases.activate');
+    Route::post('/leases/{lease}/terminate', [LeaseController::class, 'terminate'])
+        ->whereNumber('lease')->middleware('throttle:30,1')->name('leases.terminate');
+    Route::post('/leases/{lease}/cancel', [LeaseController::class, 'cancel'])
+        ->whereNumber('lease')->middleware('throttle:30,1')->name('leases.cancel');
+    Route::post('/leases/{lease}/renew', [LeaseController::class, 'renew'])
+        ->whereNumber('lease')->middleware('throttle:30,1')->name('leases.renew');
+    Route::get('/leases/{lease}/documents/{leaseDocument}', [LeaseDocumentController::class, 'show'])
+        ->whereNumber('lease')->whereNumber('leaseDocument')->name('leases.documents.show');
+    Route::get('/leases/{lease}/documents/{leaseDocument}/download', [LeaseDocumentController::class, 'download'])
+        ->whereNumber('lease')->whereNumber('leaseDocument')->name('leases.documents.download');
+    Route::post('/leases/{lease}/documents/{leaseDocument}/signatures/{leaseSignature}/sign', [LeaseSignatureController::class, 'sign'])
+        ->whereNumber('lease')->whereNumber('leaseDocument')->whereNumber('leaseSignature')
+        ->middleware('throttle:30,1')->name('leases.signatures.sign');
+    Route::post('/leases/{lease}/documents/{leaseDocument}/signatures/{leaseSignature}/decline', [LeaseSignatureController::class, 'decline'])
+        ->whereNumber('lease')->whereNumber('leaseDocument')->whereNumber('leaseSignature')
+        ->middleware('throttle:30,1')->name('leases.signatures.decline');
+
+    Route::get('/my/leases', [LeaseController::class, 'clientIndex'])->name('leases.client.index');
+    Route::get('/my/leases/{lease}', [LeaseController::class, 'clientShow'])
+        ->whereNumber('lease')->name('leases.client.show');
+});
+
+/*
+|--------------------------------------------------------------------------
+| W4 — Finance (module:finance)
+| per docs/architecture/http-backend-plan/04-FINANCE-HTTP.md §B.
+| The OPEN/BLOCKED `POST /finance/payments/{payment}/reverse` route is
+| intentionally absent (reversal permission decision pending).
+|--------------------------------------------------------------------------
+*/
+Route::middleware('module:finance')->group(function (): void {
+    Route::get('/finance/rent-schedules', [RentScheduleController::class, 'index'])->name('finance.rent-schedules.index');
+    Route::get('/finance/rent-schedules/{rentSchedule}', [RentScheduleController::class, 'show'])
+        ->whereNumber('rentSchedule')->name('finance.rent-schedules.show');
+
+    Route::get('/finance/payments', [PaymentController::class, 'index'])->name('finance.payments.index');
+    Route::get('/finance/payments/{payment}', [PaymentController::class, 'show'])
+        ->whereNumber('payment')->name('finance.payments.show');
+    Route::post('/leases/{lease}/payments', [PaymentController::class, 'store'])
+        ->whereNumber('lease')->middleware('throttle:30,1')->name('finance.payments.store');
+    Route::post('/finance/payments/{payment}/allocate', [PaymentController::class, 'allocate'])
+        ->whereNumber('payment')->middleware('throttle:30,1')->name('finance.payments.allocate');
+    Route::post('/finance/payment-allocations/{paymentAllocation}/reverse', [PaymentAllocationController::class, 'reverse'])
+        ->whereNumber('paymentAllocation')->middleware('throttle:30,1')->name('finance.allocations.reverse');
+
+    Route::get('/finance/security-deposits', [SecurityDepositController::class, 'index'])->name('finance.deposits.index');
+    Route::get('/finance/security-deposits/{securityDeposit}', [SecurityDepositController::class, 'show'])
+        ->whereNumber('securityDeposit')->name('finance.deposits.show');
+    Route::post('/finance/security-deposits/{securityDeposit}/movements', [SecurityDepositController::class, 'recordMovement'])
+        ->whereNumber('securityDeposit')->middleware('throttle:30,1')->name('finance.deposits.movements');
+    Route::post('/finance/security-deposits/{securityDeposit}/refund', [SecurityDepositController::class, 'refund'])
+        ->whereNumber('securityDeposit')->middleware('throttle:30,1')->name('finance.deposits.refund');
+
+    Route::get('/finance/management-fees', [ManagementFeeController::class, 'index'])->name('finance.fees.index');
+    Route::get('/finance/management-fees/{managementFee}', [ManagementFeeController::class, 'show'])
+        ->whereNumber('managementFee')->name('finance.fees.show');
+    Route::post('/leases/{lease}/fees', [ManagementFeeController::class, 'calculate'])
+        ->whereNumber('lease')->middleware('throttle:30,1')->name('finance.fees.calculate');
+    Route::post('/finance/management-fees/{managementFee}/void', [ManagementFeeController::class, 'void'])
+        ->whereNumber('managementFee')->middleware('throttle:30,1')->name('finance.fees.void');
+
+    Route::get('/finance/owner-payouts', [OwnerPayoutController::class, 'index'])->name('finance.payouts.index');
+    Route::get('/finance/owner-payouts/{ownerPayout}', [OwnerPayoutController::class, 'show'])
+        ->whereNumber('ownerPayout')->name('finance.payouts.show');
+    Route::post('/finance/owner-payouts/{ownerPayout}/approve', [OwnerPayoutController::class, 'approve'])
+        ->whereNumber('ownerPayout')->middleware('throttle:30,1')->name('finance.payouts.approve');
+    Route::post('/finance/owner-payouts/{ownerPayout}/mark-paid', [OwnerPayoutController::class, 'markPaid'])
+        ->whereNumber('ownerPayout')->middleware('throttle:30,1')->name('finance.payouts.mark-paid');
+    Route::post('/finance/owner-payouts/{ownerPayout}/void', [OwnerPayoutController::class, 'void'])
+        ->whereNumber('ownerPayout')->middleware('throttle:30,1')->name('finance.payouts.void');
+    Route::post('/finance/owner-payouts/{ownerPayout}/statement', [OwnerPayoutController::class, 'generateStatement'])
+        ->whereNumber('ownerPayout')->middleware('throttle:10,1')->name('finance.payouts.statement');
+
+    Route::get('/my/finance/schedules', [ClientFinanceController::class, 'schedules'])->name('finance.client.schedules.index');
+    Route::get('/my/finance/payments', [ClientFinanceController::class, 'payments'])->name('finance.client.payments.index');
+    Route::get('/my/finance/payments/{payment}', [ClientFinanceController::class, 'paymentShow'])
+        ->whereNumber('payment')->name('finance.client.payments.show');
+    Route::get('/my/finance/deposit', [ClientFinanceController::class, 'deposit'])->name('finance.client.deposit.show');
+
+    Route::get('/owner/finance/payouts', [OwnerFinanceController::class, 'payouts'])->name('finance.owner.payouts.index');
+    Route::get('/owner/finance/payouts/{ownerPayout}', [OwnerFinanceController::class, 'payoutShow'])
+        ->whereNumber('ownerPayout')->name('finance.owner.payouts.show');
+    Route::get('/owner/finance/payouts/{ownerPayout}/statement', [OwnerFinanceController::class, 'statementDownload'])
+        ->whereNumber('ownerPayout')->name('finance.owner.payouts.statement.download');
+});
+
+/*
+|--------------------------------------------------------------------------
+| W5 — Maintenance (module:maintenance)
+| per docs/architecture/http-backend-plan/05-MAINTENANCE-HTTP.md §B.
+| The portal reopen route keeps the documented OPEN caveat: the controller
+| must restrict it to the reporter/portal party (service does not assert
+| the actor role).
+|--------------------------------------------------------------------------
+*/
+Route::middleware('module:maintenance')->group(function (): void {
+    Route::get('/maintenance-requests', [MaintenanceRequestController::class, 'index'])->name('maintenance.index');
+    Route::post('/maintenance-requests', [MaintenanceRequestController::class, 'store'])
+        ->middleware('throttle:30,1')->name('maintenance.store');
+    Route::get('/maintenance-requests/{maintenanceRequest}', [MaintenanceRequestController::class, 'show'])
+        ->whereNumber('maintenanceRequest')->name('maintenance.show');
+    Route::post('/maintenance-requests/{maintenanceRequest}/triage', [MaintenanceRequestController::class, 'triage'])
+        ->whereNumber('maintenanceRequest')->middleware('throttle:30,1')->name('maintenance.triage');
+    Route::post('/maintenance-requests/{maintenanceRequest}/assign', [MaintenanceRequestController::class, 'assign'])
+        ->whereNumber('maintenanceRequest')->middleware('throttle:30,1')->name('maintenance.assign');
+    Route::post('/maintenance-requests/{maintenanceRequest}/progress', [MaintenanceRequestController::class, 'progress'])
+        ->whereNumber('maintenanceRequest')->middleware('throttle:30,1')->name('maintenance.progress');
+    Route::post('/maintenance-requests/{maintenanceRequest}/resolve', [MaintenanceRequestController::class, 'resolve'])
+        ->whereNumber('maintenanceRequest')->middleware('throttle:30,1')->name('maintenance.resolve');
+    Route::post('/maintenance-requests/{maintenanceRequest}/reopen', [MaintenanceRequestController::class, 'reopen'])
+        ->whereNumber('maintenanceRequest')->middleware('throttle:30,1')->name('maintenance.reopen');
+    Route::post('/maintenance-requests/{maintenanceRequest}/close', [MaintenanceRequestController::class, 'close'])
+        ->whereNumber('maintenanceRequest')->middleware('throttle:30,1')->name('maintenance.close');
+    Route::post('/maintenance-requests/{maintenanceRequest}/cancel', [MaintenanceRequestController::class, 'cancel'])
+        ->whereNumber('maintenanceRequest')->middleware('throttle:30,1')->name('maintenance.cancel');
+    Route::post('/maintenance-requests/{maintenanceRequest}/visibility', [MaintenanceRequestController::class, 'visibility'])
+        ->whereNumber('maintenanceRequest')->middleware('throttle:30,1')->name('maintenance.visibility');
+    Route::post('/maintenance-requests/{maintenanceRequest}/costs', [MaintenanceCostController::class, 'store'])
+        ->whereNumber('maintenanceRequest')->middleware('throttle:30,1')->name('maintenance.costs.store');
+    Route::post('/maintenance-costs/{maintenanceCost}/approve', [MaintenanceCostController::class, 'approve'])
+        ->whereNumber('maintenanceCost')->middleware('throttle:30,1')->name('maintenance.costs.approve');
+
+    Route::get('/my/maintenance-requests', [ClientMaintenanceController::class, 'index'])->name('maintenance.client.index');
+    Route::post('/my/maintenance-requests', [ClientMaintenanceController::class, 'store'])
+        ->middleware('throttle:30,1')->name('maintenance.client.store');
+    Route::get('/my/maintenance-requests/{maintenanceRequest}', [ClientMaintenanceController::class, 'show'])
+        ->whereNumber('maintenanceRequest')->name('maintenance.client.show');
+    Route::post('/my/maintenance-requests/{maintenanceRequest}/close', [ClientMaintenanceController::class, 'close'])
+        ->whereNumber('maintenanceRequest')->middleware('throttle:30,1')->name('maintenance.client.close');
+    Route::post('/my/maintenance-requests/{maintenanceRequest}/reopen', [ClientMaintenanceController::class, 'reopen'])
+        ->whereNumber('maintenanceRequest')->middleware('throttle:30,1')->name('maintenance.client.reopen');
 });

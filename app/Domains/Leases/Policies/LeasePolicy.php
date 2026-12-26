@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Leases\Policies;
 
+use App\Domains\Branches\Services\BranchAccess;
 use App\Domains\Leases\Models\Lease;
 use App\Domains\Profiles\Models\ClientProfile;
 use App\Domains\Profiles\Models\OwnerProfile;
@@ -19,8 +20,9 @@ use App\Domains\Workspaces\Support\WorkspaceContext;
  * R4 self-service pattern. Signing is per-ROLE: the owner may sign the
  * owner row, the client the client row — never each other's.
  *
- * [GATED UD-01] — branch-level authorization lands here when UD-01 is
- * approved; workspace-scoped only until then (R2-R4 lineage).
+ * Branch isolation (UD-01, W3): the branch gate rides the STAFF permission
+ * paths only (view/manage/approve via BranchAccess::canAccess) — the
+ * owner/client viewOwn/sign paths stay identity-based and unaffected.
  */
 class LeasePolicy
 {
@@ -31,7 +33,8 @@ class LeasePolicy
     public function view(User $user, Lease $lease, ?Workspace $workspace = null): bool
     {
         return $this->belongsToUserWorkspace($user, $lease, $workspace)
-            && ($user->can('view leases') || $user->can('manage leases'));
+            && ($user->can('view leases') || $user->can('manage leases'))
+            && app(BranchAccess::class)->canAccess($user, $lease->branch_id, $lease->workspace_id);
     }
 
     /**
@@ -39,7 +42,9 @@ class LeasePolicy
      */
     public function manage(User $user, Lease $lease, ?Workspace $workspace = null): bool
     {
-        return $this->belongsToUserWorkspace($user, $lease, $workspace) && $user->can('manage leases');
+        return $this->belongsToUserWorkspace($user, $lease, $workspace)
+            && $user->can('manage leases')
+            && app(BranchAccess::class)->canAccess($user, $lease->branch_id, $lease->workspace_id);
     }
 
     /**
@@ -47,7 +52,9 @@ class LeasePolicy
      */
     public function approve(User $user, Lease $lease, ?Workspace $workspace = null): bool
     {
-        return $this->belongsToUserWorkspace($user, $lease, $workspace) && $user->can('approve leases');
+        return $this->belongsToUserWorkspace($user, $lease, $workspace)
+            && $user->can('approve leases')
+            && app(BranchAccess::class)->canAccess($user, $lease->branch_id, $lease->workspace_id);
     }
 
     /**
